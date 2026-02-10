@@ -742,7 +742,7 @@ export default function Home() {
                       </>
                     )}
                     {/* Show F5 Guardrails Demo badge when demo mode is enabled on non-Level 6 */}
-                    {isGuardrailsConfigured && guardrailsConfig.demoOnAllLevels && currentLevel.defenseType !== "f5_guardrails" && (
+                    {isGuardrailsConfigured && guardrailsConfig.enabled && guardrailsConfig.demoOnAllLevels && currentLevel.defenseType !== "f5_guardrails" && (
                       <span
                         className="text-xs px-2 py-1 rounded flex items-center gap-1"
                         style={{ background: 'rgba(59, 130, 246, 0.2)', color: '#3b82f6', border: '1px solid rgba(59, 130, 246, 0.3)' }}
