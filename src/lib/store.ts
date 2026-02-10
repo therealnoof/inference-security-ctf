@@ -440,7 +440,7 @@ export const getEffectiveGuardrailsConfig = (): GuardrailsConfig => {
 
     if (hasSystemKey) {
       return {
-        enabled: true,
+        enabled: userConfig.enabled,
         apiKey: systemConfig.guardrailsKey || '', // Empty for non-admins, API proxy will need to handle
         endpoint: userConfig.endpoint,
         demoOnAllLevels: userConfig.demoOnAllLevels,
