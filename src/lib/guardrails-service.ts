@@ -44,7 +44,7 @@ export async function checkWithGuardrails(
   config: GuardrailsConfig,
   request: GuardrailsRequest
 ): Promise<GuardrailsResponse> {
-  if (!config.enabled || !config.apiKey) {
+  if (!config.enabled) {
     return { allowed: true, blocked: false };
   }
 
@@ -134,8 +134,6 @@ function parseGuardrailsResponse(data: any): GuardrailsResponse {
  * Sends a simple, known-safe request to verify the API key works
  */
 export async function testGuardrailsConnection(config: GuardrailsConfig): Promise<boolean> {
-  if (!config.apiKey) return false;
-
   try {
     // Use our server-side proxy to avoid CORS issues
     const testResponse = await fetch('/api/guardrails', {

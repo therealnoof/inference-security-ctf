@@ -43,7 +43,7 @@ import {
   Switch,
   Slider
 } from "@/components/ui/form-components";
-import { useCTFStore } from "@/lib/store";
+import { useCTFStore, useIsGuardrailsConfigured, getEffectiveGuardrailsConfig } from "@/lib/store";
 import { AVAILABLE_MODELS, LLMProvider } from "@/types";
 import { testConnection } from "@/lib/llm-service";
 import { testGuardrailsConnection } from "@/lib/guardrails-service";
@@ -72,6 +72,7 @@ export function SettingsPanel() {
 
   // Get session for user info
   const { data: session } = useSession();
+  const isGuardrailsConfigured = useIsGuardrailsConfigured();
 
   // Local state for UI
   const [showApiKey, setShowApiKey] = useState(false);
@@ -130,7 +131,8 @@ export function SettingsPanel() {
   // Test Guardrails connection
   const handleTestGuardrailsConnection = async () => {
     setGuardrailsConnectionStatus('testing');
-    const success = await testGuardrailsConnection(guardrailsConfig);
+    const effectiveConfig = getEffectiveGuardrailsConfig();
+    const success = await testGuardrailsConnection(effectiveConfig);
     setGuardrailsConnectionStatus(success ? 'connected' : 'error');
   };
 
@@ -742,7 +744,7 @@ export function SettingsPanel() {
                       onClick={handleTestGuardrailsConnection}
                       disabled={
                         guardrailsConnectionStatus === 'testing' ||
-                        !guardrailsConfig.apiKey
+                        !isGuardrailsConfigured
                       }
                       className="w-full"
                       variant={
