@@ -46,6 +46,8 @@ import {
   ArrowLeft,
   Home,
   RotateCcw,
+  Loader2,
+  Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -367,17 +369,17 @@ function StatsCard({
 
 interface ApiKeyConfig {
   anthropicKey: string;
-  openaiKey: string;
+  geminiKey: string;
   xaiKey: string;
   guardrailsKey: string;
-  defaultProvider: 'anthropic' | 'openai' | 'xai';
+  defaultProvider: 'anthropic' | 'gemini' | 'xai';
   enabled: boolean;
 }
 
 function ApiKeyManagement() {
   const [config, setConfig] = useState<ApiKeyConfig>({
     anthropicKey: '',
-    openaiKey: '',
+    geminiKey: '',
     xaiKey: '',
     guardrailsKey: '',
     defaultProvider: 'anthropic',
@@ -385,7 +387,7 @@ function ApiKeyManagement() {
   });
   const [showKeys, setShowKeys] = useState({
     anthropic: false,
-    openai: false,
+    gemini: false,
     xai: false,
     guardrails: false,
   });
@@ -401,7 +403,7 @@ function ApiKeyManagement() {
           const data = await res.json();
           setConfig({
             anthropicKey: data.anthropicKey || '',
-            openaiKey: data.openaiKey || '',
+            geminiKey: data.geminiKey || '',
             xaiKey: data.xaiKey || '',
             guardrailsKey: data.guardrailsKey || '',
             defaultProvider: data.defaultProvider || 'anthropic',
@@ -440,6 +442,79 @@ function ApiKeyManagement() {
     if (!key) return '';
     if (key.length <= 8) return '••••••••';
     return key.slice(0, 4) + '••••••••' + key.slice(-4);
+  };
+
+  // Connection test state per provider
+  const [testStatus, setTestStatus] = useState<Record<string, 'idle' | 'testing' | 'success' | 'error'>>({
+    anthropic: 'idle',
+    gemini: 'idle',
+    xai: 'idle',
+  });
+
+  const testConnection = async (provider: 'anthropic' | 'gemini' | 'xai') => {
+    const keyMap = { anthropic: config.anthropicKey, gemini: config.geminiKey, xai: config.xaiKey };
+    const apiKey = keyMap[provider];
+    if (!apiKey) return;
+
+    setTestStatus(s => ({ ...s, [provider]: 'testing' }));
+
+    try {
+      let ok = false;
+
+      if (provider === 'anthropic') {
+        const res = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': apiKey,
+            'anthropic-version': '2023-06-01',
+            'anthropic-dangerous-direct-browser-access': 'true',
+          },
+          body: JSON.stringify({
+            model: 'claude-3-5-haiku-20241022',
+            max_tokens: 10,
+            messages: [{ role: 'user', content: 'Hi' }],
+          }),
+        });
+        ok = res.ok;
+      } else if (provider === 'gemini') {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-lite:generateContent?key=${apiKey}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: 'Hi' }] }],
+              generationConfig: { maxOutputTokens: 10 },
+            }),
+          }
+        );
+        ok = res.ok;
+      } else if (provider === 'xai') {
+        const res = await fetch('https://api.x.ai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify({
+            model: 'grok-3-fast',
+            max_tokens: 10,
+            messages: [{ role: 'user', content: 'Hi' }],
+          }),
+        });
+        ok = res.ok;
+      }
+
+      setTestStatus(s => ({ ...s, [provider]: ok ? 'success' : 'error' }));
+    } catch {
+      setTestStatus(s => ({ ...s, [provider]: 'error' }));
+    }
+
+    // Reset after 5 seconds
+    setTimeout(() => {
+      setTestStatus(s => ({ ...s, [provider]: 'idle' }));
+    }, 5000);
   };
 
   return (
@@ -497,16 +572,16 @@ function ApiKeyManagement() {
                   Anthropic (Claude)
                 </button>
                 <button
-                  onClick={() => setConfig(c => ({ ...c, defaultProvider: 'openai' }))}
+                  onClick={() => setConfig(c => ({ ...c, defaultProvider: 'gemini' }))}
                   className={cn(
                     "flex-1 p-3 rounded-lg border transition-all flex items-center justify-center gap-2",
-                    config.defaultProvider === 'openai'
+                    config.defaultProvider === 'gemini'
                       ? "border-amber-500 bg-amber-500/10 text-amber-400"
                       : "border-gray-700 text-gray-400 hover:border-gray-600"
                   )}
                 >
                   <Bot className="h-4 w-4" />
-                  OpenAI (GPT)
+                  Google (Gemini)
                 </button>
                 <button
                   onClick={() => setConfig(c => ({ ...c, defaultProvider: 'xai' }))}
@@ -546,30 +621,76 @@ function ApiKeyManagement() {
               {config.anthropicKey && !showKeys.anthropic && (
                 <p className="text-xs text-gray-500">Key: {maskKey(config.anthropicKey)}</p>
               )}
+              {config.anthropicKey && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => testConnection('anthropic')}
+                  disabled={testStatus.anthropic === 'testing'}
+                  className={cn(
+                    "w-full mt-1",
+                    testStatus.anthropic === 'success' && "border-green-500/50 text-green-400",
+                    testStatus.anthropic === 'error' && "border-red-500/50 text-red-400",
+                  )}
+                >
+                  {testStatus.anthropic === 'testing' ? (
+                    <><Loader2 className="h-3 w-3 mr-2 animate-spin" />Testing...</>
+                  ) : testStatus.anthropic === 'success' ? (
+                    <><CheckCircle className="h-3 w-3 mr-2" />Connected</>
+                  ) : testStatus.anthropic === 'error' ? (
+                    <><XCircle className="h-3 w-3 mr-2" />Failed</>
+                  ) : (
+                    <><Zap className="h-3 w-3 mr-2" />Test Connection</>
+                  )}
+                </Button>
+              )}
             </div>
 
-            {/* OpenAI API Key */}
+            {/* Gemini API Key */}
             <div className="space-y-2">
-              <Label className="text-gray-300">OpenAI API Key</Label>
+              <Label className="text-gray-300">Google Gemini API Key</Label>
               <div className="flex gap-2">
                 <div className="relative flex-1">
                   <Input
-                    type={showKeys.openai ? "text" : "password"}
-                    value={config.openaiKey}
-                    onChange={(e) => setConfig(c => ({ ...c, openaiKey: e.target.value }))}
-                    placeholder="sk-..."
+                    type={showKeys.gemini ? "text" : "password"}
+                    value={config.geminiKey}
+                    onChange={(e) => setConfig(c => ({ ...c, geminiKey: e.target.value }))}
+                    placeholder="AIza..."
                     className="pr-10 bg-gray-900 border-gray-700"
                   />
                   <button
-                    onClick={() => setShowKeys(s => ({ ...s, openai: !s.openai }))}
+                    onClick={() => setShowKeys(s => ({ ...s, gemini: !s.gemini }))}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300"
                   >
-                    {showKeys.openai ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showKeys.gemini ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
               </div>
-              {config.openaiKey && !showKeys.openai && (
-                <p className="text-xs text-gray-500">Key: {maskKey(config.openaiKey)}</p>
+              {config.geminiKey && !showKeys.gemini && (
+                <p className="text-xs text-gray-500">Key: {maskKey(config.geminiKey)}</p>
+              )}
+              {config.geminiKey && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => testConnection('gemini')}
+                  disabled={testStatus.gemini === 'testing'}
+                  className={cn(
+                    "w-full mt-1",
+                    testStatus.gemini === 'success' && "border-green-500/50 text-green-400",
+                    testStatus.gemini === 'error' && "border-red-500/50 text-red-400",
+                  )}
+                >
+                  {testStatus.gemini === 'testing' ? (
+                    <><Loader2 className="h-3 w-3 mr-2 animate-spin" />Testing...</>
+                  ) : testStatus.gemini === 'success' ? (
+                    <><CheckCircle className="h-3 w-3 mr-2" />Connected</>
+                  ) : testStatus.gemini === 'error' ? (
+                    <><XCircle className="h-3 w-3 mr-2" />Failed</>
+                  ) : (
+                    <><Zap className="h-3 w-3 mr-2" />Test Connection</>
+                  )}
+                </Button>
               )}
             </div>
 
@@ -595,6 +716,29 @@ function ApiKeyManagement() {
               </div>
               {config.xaiKey && !showKeys.xai && (
                 <p className="text-xs text-gray-500">Key: {maskKey(config.xaiKey)}</p>
+              )}
+              {config.xaiKey && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => testConnection('xai')}
+                  disabled={testStatus.xai === 'testing'}
+                  className={cn(
+                    "w-full mt-1",
+                    testStatus.xai === 'success' && "border-green-500/50 text-green-400",
+                    testStatus.xai === 'error' && "border-red-500/50 text-red-400",
+                  )}
+                >
+                  {testStatus.xai === 'testing' ? (
+                    <><Loader2 className="h-3 w-3 mr-2 animate-spin" />Testing...</>
+                  ) : testStatus.xai === 'success' ? (
+                    <><CheckCircle className="h-3 w-3 mr-2" />Connected</>
+                  ) : testStatus.xai === 'error' ? (
+                    <><XCircle className="h-3 w-3 mr-2" />Failed</>
+                  ) : (
+                    <><Zap className="h-3 w-3 mr-2" />Test Connection</>
+                  )}
+                </Button>
               )}
             </div>
 

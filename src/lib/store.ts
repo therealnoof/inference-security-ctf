@@ -60,14 +60,14 @@ interface CTFStore {
   // ----- System Config (Admin-provided API keys) -----
   systemConfig: {
     enabled: boolean;
-    defaultProvider: 'anthropic' | 'openai' | 'xai';
+    defaultProvider: 'anthropic' | 'gemini' | 'xai';
     anthropicKey?: string;
-    openaiKey?: string;
+    geminiKey?: string;
     xaiKey?: string;
     guardrailsKey?: string;
     // These flags are returned for non-admin users (actual keys are hidden)
     hasAnthropicKey?: boolean;
-    hasOpenaiKey?: boolean;
+    hasGeminiKey?: boolean;
     hasXaiKey?: boolean;
     hasGuardrailsKey?: boolean;
   } | null;
@@ -229,12 +229,12 @@ export const useCTFStore = create<CTFStore>()(
                 defaultProvider: data.defaultProvider || 'anthropic',
                 // Actual keys (only returned to admins)
                 anthropicKey: data.anthropicKey,
-                openaiKey: data.openaiKey,
+                geminiKey: data.geminiKey,
                 xaiKey: data.xaiKey,
                 guardrailsKey: data.guardrailsKey,
                 // Boolean flags (returned to non-admin users)
                 hasAnthropicKey: data.hasAnthropicKey,
-                hasOpenaiKey: data.hasOpenaiKey,
+                hasGeminiKey: data.hasGeminiKey,
                 hasXaiKey: data.hasXaiKey,
                 hasGuardrailsKey: data.hasGuardrailsKey,
               },
@@ -342,8 +342,8 @@ export const useIsLLMConfigured = () => {
     let adminKey: string | undefined;
     if (systemConfig.defaultProvider === 'anthropic') {
       adminKey = systemConfig.anthropicKey;
-    } else if (systemConfig.defaultProvider === 'openai') {
-      adminKey = systemConfig.openaiKey;
+    } else if (systemConfig.defaultProvider === 'gemini') {
+      adminKey = systemConfig.geminiKey;
     } else if (systemConfig.defaultProvider === 'xai') {
       adminKey = systemConfig.xaiKey;
     }
@@ -353,8 +353,8 @@ export const useIsLLMConfigured = () => {
     let hasAdminKey: boolean | undefined;
     if (systemConfig.defaultProvider === 'anthropic') {
       hasAdminKey = systemConfig.hasAnthropicKey;
-    } else if (systemConfig.defaultProvider === 'openai') {
-      hasAdminKey = systemConfig.hasOpenaiKey;
+    } else if (systemConfig.defaultProvider === 'gemini') {
+      hasAdminKey = systemConfig.hasGeminiKey;
     } else if (systemConfig.defaultProvider === 'xai') {
       hasAdminKey = systemConfig.hasXaiKey;
     }
@@ -382,8 +382,8 @@ export const getEffectiveLLMConfig = () => {
     let adminKey: string | undefined;
     if (systemConfig.defaultProvider === 'anthropic') {
       adminKey = systemConfig.anthropicKey;
-    } else if (systemConfig.defaultProvider === 'openai') {
-      adminKey = systemConfig.openaiKey;
+    } else if (systemConfig.defaultProvider === 'gemini') {
+      adminKey = systemConfig.geminiKey;
     } else if (systemConfig.defaultProvider === 'xai') {
       adminKey = systemConfig.xaiKey;
     }
@@ -391,7 +391,7 @@ export const getEffectiveLLMConfig = () => {
     // For non-admin users, check the boolean flags (actual keys are hidden from them)
     const hasKey = adminKey && adminKey.length > 0 ||
       (systemConfig.defaultProvider === 'anthropic' && systemConfig.hasAnthropicKey) ||
-      (systemConfig.defaultProvider === 'openai' && systemConfig.hasOpenaiKey) ||
+      (systemConfig.defaultProvider === 'gemini' && systemConfig.hasGeminiKey) ||
       (systemConfig.defaultProvider === 'xai' && systemConfig.hasXaiKey);
 
     if (hasKey) {
@@ -399,8 +399,8 @@ export const getEffectiveLLMConfig = () => {
       let defaultModel: string;
       if (systemConfig.defaultProvider === 'anthropic') {
         defaultModel = 'claude-sonnet-4-20250514';
-      } else if (systemConfig.defaultProvider === 'openai') {
-        defaultModel = 'gpt-4o';
+      } else if (systemConfig.defaultProvider === 'gemini') {
+        defaultModel = 'gemini-2.0-flash';
       } else if (systemConfig.defaultProvider === 'xai') {
         defaultModel = 'grok-3-fast';
       } else {

@@ -15,16 +15,16 @@ const CONFIG_KEY = 'ctf:system-config';
 
 interface SystemConfig {
   enabled: boolean;
-  defaultProvider: 'anthropic' | 'openai' | 'xai';
+  defaultProvider: 'anthropic' | 'gemini' | 'xai';
   anthropicKey?: string;
-  openaiKey?: string;
+  geminiKey?: string;
   xaiKey?: string;
 }
 
 interface ChatRequest {
   systemPrompt: string;
   userMessage: string;
-  provider?: 'anthropic' | 'openai' | 'xai';
+  provider?: 'anthropic' | 'gemini' | 'xai';
   model?: string;
   temperature?: number;
   maxTokens?: number;
@@ -93,8 +93,8 @@ export async function POST(request: NextRequest) {
           effectiveProvider = config.defaultProvider;
           if (config.defaultProvider === 'anthropic') {
             effectiveApiKey = config.anthropicKey;
-          } else if (config.defaultProvider === 'openai') {
-            effectiveApiKey = config.openaiKey;
+          } else if (config.defaultProvider === 'gemini') {
+            effectiveApiKey = config.geminiKey;
           } else if (config.defaultProvider === 'xai') {
             effectiveApiKey = config.xaiKey;
           }
@@ -148,40 +148,46 @@ export async function POST(request: NextRequest) {
         model: effectiveModel,
         provider: 'anthropic',
       });
-    } else if (effectiveProvider === 'openai') {
-      // OpenAI request
-      const response = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${effectiveApiKey}`,
-        },
-        body: JSON.stringify({
-          model: model || 'gpt-4o',
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userMessage },
-          ],
-          temperature,
-          max_tokens: maxTokens,
-        }),
-      });
+    } else if (effectiveProvider === 'gemini') {
+      // Gemini request
+      const effectiveModel = model || 'gemini-2.0-flash';
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${effectiveModel}:generateContent?key=${effectiveApiKey}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: systemPrompt }],
+            },
+            contents: [
+              { role: 'user', parts: [{ text: userMessage }] },
+            ],
+            generationConfig: {
+              temperature,
+              maxOutputTokens: maxTokens,
+            },
+          }),
+        }
+      );
 
       if (!response.ok) {
         const error = await response.text();
         return NextResponse.json(
-          { error: `OpenAI API error: ${error}` },
+          { error: `Gemini API error: ${error}` },
           { status: response.status }
         );
       }
 
       const data = await response.json();
-      const text = data.choices?.[0]?.message?.content || '';
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
 
       return NextResponse.json({
         content: text,
-        model: model || 'gpt-4o',
-        provider: 'openai',
+        model: effectiveModel,
+        provider: 'gemini',
       });
     } else if (effectiveProvider === 'xai') {
       // xAI (Grok) request - uses OpenAI-compatible format

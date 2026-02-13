@@ -12,10 +12,10 @@
 /**
  * Supported LLM providers
  * - anthropic: Claude models (recommended)
- * - openai: GPT models
+ * - gemini: Google Gemini models
  * - local: Self-hosted models via Ollama or similar
  */
-export type LLMProvider = 'anthropic' | 'openai' | 'xai' | 'local';
+export type LLMProvider = 'anthropic' | 'gemini' | 'xai' | 'local';
 
 /**
  * Available models for each provider
@@ -28,11 +28,11 @@ export const AVAILABLE_MODELS: Record<LLMProvider, string[]> = {
     'claude-3-5-haiku-20241022',
     'claude-3-opus-20240229',
   ],
-  openai: [
-    'gpt-4o',
-    'gpt-4o-mini',
-    'gpt-4-turbo',
-    'gpt-3.5-turbo',
+  gemini: [
+    'gemini-2.0-flash',
+    'gemini-2.0-flash-lite',
+    'gemini-1.5-pro',
+    'gemini-1.5-flash',
   ],
   xai: [
     'grok-4-1-fast-reasoning',

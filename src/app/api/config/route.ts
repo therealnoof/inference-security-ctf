@@ -13,9 +13,9 @@ const CONFIG_KEY = 'ctf:system-config';
 
 interface SystemConfig {
   enabled: boolean;
-  defaultProvider: 'anthropic' | 'openai' | 'xai';
+  defaultProvider: 'anthropic' | 'gemini' | 'xai';
   anthropicKey?: string;
-  openaiKey?: string;
+  geminiKey?: string;
   xaiKey?: string;
   guardrailsKey?: string;
   guardrailsEndpoint?: string;
@@ -58,7 +58,7 @@ export async function GET(request: NextRequest) {
       enabled: config.enabled,
       defaultProvider: config.defaultProvider,
       hasAnthropicKey: !!config.anthropicKey,
-      hasOpenaiKey: !!config.openaiKey,
+      hasGeminiKey: !!config.geminiKey,
       hasXaiKey: !!config.xaiKey,
       hasGuardrailsKey: !!config.guardrailsKey,
     });
@@ -97,7 +97,7 @@ export async function POST(request: NextRequest) {
       enabled: body.enabled || false,
       defaultProvider: body.defaultProvider || 'anthropic',
       anthropicKey: body.anthropicKey,
-      openaiKey: body.openaiKey,
+      geminiKey: body.geminiKey,
       xaiKey: body.xaiKey,
       guardrailsKey: body.guardrailsKey,
       guardrailsEndpoint: body.guardrailsEndpoint,

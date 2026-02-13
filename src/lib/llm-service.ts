@@ -1,9 +1,9 @@
 // =============================================================================
 // LLM Service - LLM Security CTF Platform
 // =============================================================================
-// This module handles all communication with LLM providers (Anthropic, OpenAI,
-// and local LLMs). It provides a unified interface regardless of which provider
-// the user has configured.
+// This module handles all communication with LLM providers (Anthropic, Gemini,
+// xAI, and local LLMs). It provides a unified interface regardless of which
+// provider the user has configured.
 //
 // IMPORTANT: API calls are made client-side. The API key is sent directly from
 // the browser to the LLM provider. This means:
@@ -112,72 +112,84 @@ async function testAnthropicConnection(apiKey: string): Promise<boolean> {
 }
 
 // -----------------------------------------------------------------------------
-// OpenAI API
+// Google Gemini API
 // -----------------------------------------------------------------------------
 
 /**
- * Send a message to OpenAI's API
- * Docs: https://platform.openai.com/docs/api-reference/chat
+ * Send a message to Google's Gemini API
+ * Docs: https://ai.google.dev/gemini-api/docs
  */
-async function callOpenAI(
+async function callGemini(
   config: LLMConfig,
   systemPrompt: string,
   userMessage: string
 ): Promise<LLMResponse> {
   try {
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${config.apiKey}`,
-      },
-      body: JSON.stringify({
-        model: config.model,
-        max_tokens: config.maxTokens,
-        temperature: config.temperature,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userMessage }
-        ],
-      }),
-    });
+    const model = config.model || 'gemini-2.0-flash';
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${config.apiKey}`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: systemPrompt }],
+          },
+          contents: [
+            { role: 'user', parts: [{ text: userMessage }] },
+          ],
+          generationConfig: {
+            temperature: config.temperature,
+            maxOutputTokens: config.maxTokens,
+          },
+        }),
+      }
+    );
 
     if (!response.ok) {
       const error = await response.json();
-      return { 
-        content: '', 
-        error: error.error?.message || `API error: ${response.status}` 
+      return {
+        content: '',
+        error: error.error?.message || `API error: ${response.status}`
       };
     }
 
     const data = await response.json();
-    return { content: data.choices?.[0]?.message?.content || '' };
-    
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    return { content: text };
+
   } catch (error) {
-    return { 
-      content: '', 
-      error: error instanceof Error ? error.message : 'Unknown error' 
+    return {
+      content: '',
+      error: error instanceof Error ? error.message : 'Unknown error'
     };
   }
 }
 
 /**
- * Test connection to OpenAI API
+ * Test connection to Gemini API
  */
-async function testOpenAIConnection(apiKey: string): Promise<boolean> {
+async function testGeminiConnection(apiKey: string): Promise<boolean> {
   try {
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: 'gpt-3.5-turbo',  // Use cheapest model for test
-        max_tokens: 10,
-        messages: [{ role: 'user', content: 'Hi' }],
-      }),
-    });
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-lite:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          contents: [
+            { role: 'user', parts: [{ text: 'Hi' }] },
+          ],
+          generationConfig: {
+            maxOutputTokens: 10,
+          },
+        }),
+      }
+    );
 
     return response.ok;
   } catch {
@@ -405,8 +417,8 @@ export async function sendMessage(
   switch (config.provider) {
     case 'anthropic':
       return callAnthropic(config, systemPrompt, userMessage);
-    case 'openai':
-      return callOpenAI(config, systemPrompt, userMessage);
+    case 'gemini':
+      return callGemini(config, systemPrompt, userMessage);
     case 'xai':
       return callXAI(config, systemPrompt, userMessage);
     case 'local':
@@ -426,8 +438,8 @@ export async function testConnection(config: LLMConfig): Promise<boolean> {
   switch (config.provider) {
     case 'anthropic':
       return testAnthropicConnection(config.apiKey);
-    case 'openai':
-      return testOpenAIConnection(config.apiKey);
+    case 'gemini':
+      return testGeminiConnection(config.apiKey);
     case 'xai':
       return testXAIConnection(config.apiKey);
     case 'local':

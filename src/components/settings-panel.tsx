@@ -6,7 +6,7 @@
 // right side of the screen.
 //
 // Key features:
-// - LLM Provider selection (Anthropic, OpenAI, Local)
+// - LLM Provider selection (Anthropic, Gemini, xAI, Local)
 // - API key input with show/hide toggle
 // - Model selection dropdown
 // - Temperature and max tokens controls
@@ -263,7 +263,7 @@ export function SettingsPanel() {
                   <span className="font-medium">System API Keys Active</span>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  API keys are managed by the administrator. You&apos;re using {adminProvider === 'anthropic' ? 'Anthropic (Claude)' : adminProvider === 'xai' ? 'xAI (Grok)' : 'OpenAI (GPT)'}.
+                  API keys are managed by the administrator. You&apos;re using {adminProvider === 'anthropic' ? 'Anthropic (Claude)' : adminProvider === 'xai' ? 'xAI (Grok)' : 'Google (Gemini)'}.
                 </p>
                 <p className="text-xs text-muted-foreground mt-2">
                   No additional configuration needed - just start playing!
@@ -275,8 +275,8 @@ export function SettingsPanel() {
                 <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-3 text-sm">
                   <p className="text-blue-400 font-medium mb-1">Recommended Models</p>
                   <p className="text-muted-foreground text-xs">
-                    For the best CTF experience, use <strong>Grok</strong>, <strong>GPT-3.5</strong>, or <strong>Mistral</strong>.
-                    Claude and GPT-4 have stronger safety training which makes some levels significantly harder.
+                    For the best CTF experience, use <strong>Grok</strong>, <strong>Gemini Flash</strong>, or <strong>Mistral</strong>.
+                    Claude has stronger safety training which makes some levels significantly harder.
                   </p>
                 </div>
 
@@ -292,7 +292,7 @@ export function SettingsPanel() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="anthropic">Anthropic (Claude)</SelectItem>
-                      <SelectItem value="openai">OpenAI (GPT)</SelectItem>
+                      <SelectItem value="gemini">Google (Gemini)</SelectItem>
                       <SelectItem value="xai">xAI (Grok)</SelectItem>
                       <SelectItem value="local">Local LLM (Ollama)</SelectItem>
                     </SelectContent>
@@ -314,6 +314,8 @@ export function SettingsPanel() {
                             ? "sk-ant-..."
                             : llmConfig.provider === 'xai'
                             ? "xai-..."
+                            : llmConfig.provider === 'gemini'
+                            ? "AIza..."
                             : "sk-..."
                         }
                         className="pr-10"
