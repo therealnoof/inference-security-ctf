@@ -25,12 +25,14 @@ interface AuthContextType {
   session: Session | null;
   status: "loading" | "authenticated" | "unauthenticated";
   signOut: () => Promise<void>;
+  refreshSession: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({
   session: null,
   status: "loading",
   signOut: async () => {},
+  refreshSession: async () => {},
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -75,7 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ session, status, signOut }}>
+    <AuthContext.Provider value={{ session, status, signOut, refreshSession: fetchSession }}>
       {children}
     </AuthContext.Provider>
   );

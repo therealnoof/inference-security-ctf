@@ -9,6 +9,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/lib/auth-context';
 import { Mail, KeyRound, Eye, EyeOff, LogIn, Github, AlertCircle } from 'lucide-react';
 
 // -----------------------------------------------------------------------------
@@ -109,6 +110,7 @@ const HalEye = ({ size = 48 }: { size?: number }) => (
 
 export default function LoginPage() {
   const router = useRouter();
+  const { refreshSession } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -133,7 +135,8 @@ export default function LoginPage() {
       if (!response.ok) {
         setError(data.error || 'Login failed');
       } else {
-        // Redirect to home on success
+        // Refresh session so the app picks up the user's role immediately
+        await refreshSession();
         router.push('/');
       }
     } catch (err) {
