@@ -654,7 +654,7 @@ export function SettingsPanel() {
             <section className="space-y-4">
               <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
                 <Shield className="h-4 w-4" />
-                <span>F5 AI Guardrails (Level 6)</span>
+                <span>F5 AI Guardrails</span>
               </div>
 
               {/* Enable Toggle */}

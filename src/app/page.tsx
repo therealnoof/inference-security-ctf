@@ -552,16 +552,18 @@ export default function Home() {
               </Button>
             </Link>
 
-            {/* Admin link - shown to all for now, could be restricted by role */}
-            <Link href="/admin">
-              <Button
-                variant="ghost"
-                className="hover:bg-gray-800/50 text-gray-300 hover:text-white"
-              >
-                <Shield className="h-4 w-4 mr-2 text-amber-500" />
-                <span className="hidden sm:inline">Admin</span>
-              </Button>
-            </Link>
+            {/* Admin link - only shown to admin/superadmin users */}
+            {(session?.user?.role === 'admin' || session?.user?.role === 'superadmin') && (
+              <Link href="/admin">
+                <Button
+                  variant="ghost"
+                  className="hover:bg-gray-800/50 text-gray-300 hover:text-white"
+                >
+                  <Shield className="h-4 w-4 mr-2 text-amber-500" />
+                  <span className="hidden sm:inline">Admin</span>
+                </Button>
+              </Link>
+            )}
 
             {/* Settings button */}
             <Button
