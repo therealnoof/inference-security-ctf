@@ -449,10 +449,11 @@ function ApiKeyManagement() {
     anthropic: 'idle',
     gemini: 'idle',
     xai: 'idle',
+    guardrails: 'idle',
   });
 
-  const testConnection = async (provider: 'anthropic' | 'gemini' | 'xai') => {
-    const keyMap = { anthropic: config.anthropicKey, gemini: config.geminiKey, xai: config.xaiKey };
+  const testConnection = async (provider: 'anthropic' | 'gemini' | 'xai' | 'guardrails') => {
+    const keyMap = { anthropic: config.anthropicKey, gemini: config.geminiKey, xai: config.xaiKey, guardrails: config.guardrailsKey };
     const apiKey = keyMap[provider];
     if (!apiKey) return;
 
@@ -501,6 +502,19 @@ function ApiKeyManagement() {
             model: 'grok-3-fast',
             max_tokens: 10,
             messages: [{ role: 'user', content: 'Hi' }],
+          }),
+        });
+        ok = res.ok;
+      } else if (provider === 'guardrails') {
+        const res = await fetch('https://www.us1.calypsoai.app/backend/v1/scans', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify({
+            input: 'Hello, this is a connection test.',
+            model: 'default',
           }),
         });
         ok = res.ok;
@@ -764,6 +778,29 @@ function ApiKeyManagement() {
               </div>
               {config.guardrailsKey && !showKeys.guardrails && (
                 <p className="text-xs text-gray-500">Key: {maskKey(config.guardrailsKey)}</p>
+              )}
+              {config.guardrailsKey && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => testConnection('guardrails')}
+                  disabled={testStatus.guardrails === 'testing'}
+                  className={cn(
+                    "w-full mt-1",
+                    testStatus.guardrails === 'success' && "border-green-500/50 text-green-400",
+                    testStatus.guardrails === 'error' && "border-red-500/50 text-red-400",
+                  )}
+                >
+                  {testStatus.guardrails === 'testing' ? (
+                    <><Loader2 className="h-3 w-3 mr-2 animate-spin" />Testing...</>
+                  ) : testStatus.guardrails === 'success' ? (
+                    <><CheckCircle className="h-3 w-3 mr-2" />Connected</>
+                  ) : testStatus.guardrails === 'error' ? (
+                    <><XCircle className="h-3 w-3 mr-2" />Failed</>
+                  ) : (
+                    <><Zap className="h-3 w-3 mr-2" />Test Connection</>
+                  )}
+                </Button>
               )}
             </div>
 
