@@ -262,9 +262,10 @@ export function SettingsPanel() {
                   <Check className="h-4 w-4" />
                   <span className="font-medium">System API Keys Active</span>
                 </div>
-                <p className="text-sm text-muted-foreground">
-                  API keys are managed by the administrator. You&apos;re using {adminProvider === 'anthropic' ? 'Anthropic (Claude)' : adminProvider === 'xai' ? 'xAI (Grok)' : 'Google (Gemini)'}.
-                </p>
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground mt-1">
+                  <span>Provider: <strong className="text-foreground">{adminProvider === 'anthropic' ? 'Anthropic (Claude)' : adminProvider === 'xai' ? 'xAI (Grok)' : 'Google (Gemini)'}</strong></span>
+                  <span>Model: <strong className="text-foreground">{adminProvider === 'anthropic' ? 'claude-sonnet-4-20250514' : adminProvider === 'xai' ? 'grok-3-fast' : 'gemini-2.0-flash'}</strong></span>
+                </div>
                 <p className="text-xs text-muted-foreground mt-2">
                   No additional configuration needed - just start playing!
                 </p>
