@@ -506,15 +506,15 @@ function ApiKeyManagement() {
         });
         ok = res.ok;
       } else if (provider === 'guardrails') {
-        const res = await fetch('https://www.us1.calypsoai.app/backend/v1/scans', {
+        // Use server-side proxy to avoid CORS issues with CalypsoAI
+        const res = await fetch('/api/guardrails', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${apiKey}`,
           },
           body: JSON.stringify({
             input: 'Hello, this is a connection test.',
-            model: 'default',
+            apiKey,
           }),
         });
         ok = res.ok;

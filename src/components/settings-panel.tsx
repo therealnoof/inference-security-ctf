@@ -102,7 +102,7 @@ export function SettingsPanel() {
       try {
         const res = await fetch('/api/config');
         const config = await res.json();
-        setAdminKeysEnabled(config.enabled && (config.hasAnthropicKey || config.hasOpenaiKey || config.hasXaiKey));
+        setAdminKeysEnabled(config.enabled && (config.hasAnthropicKey || config.hasGeminiKey || config.hasXaiKey));
         setAdminProvider(config.defaultProvider || '');
       } catch (error) {
         console.error('Failed to fetch system config:', error);
