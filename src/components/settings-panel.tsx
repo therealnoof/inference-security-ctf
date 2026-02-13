@@ -638,145 +638,154 @@ export function SettingsPanel() {
             </section>
           )}
 
-          {/* F5 Guardrails Section - only shown when admin keys NOT enabled */}
-          {!adminKeysEnabled && (
-            <>
-              {/* Divider */}
-              <div className="border-t" />
+          {/* F5 Guardrails Section */}
+          <>
+            {/* Divider */}
+            <div className="border-t" />
 
-              {/* =================================================================
-                  F5 Guardrails Configuration Section
-                  ================================================================= */}
-              <section className="space-y-4">
-                <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                  <Shield className="h-4 w-4" />
-                  <span>F5 AI Guardrails (Level 6)</span>
+            {/* =================================================================
+                F5 Guardrails Configuration Section
+                ================================================================= */}
+            <section className="space-y-4">
+              <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                <Shield className="h-4 w-4" />
+                <span>F5 AI Guardrails (Level 6)</span>
+              </div>
+
+              {/* Enable Toggle */}
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <Label htmlFor="guardrails-toggle">Enable Guardrails</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Required for Level 6 challenge
+                  </p>
                 </div>
+                <Switch
+                  id="guardrails-toggle"
+                  checked={guardrailsConfig.enabled}
+                  onCheckedChange={(checked) =>
+                    setGuardrailsConfig({ enabled: checked })
+                  }
+                />
+              </div>
 
-                {/* Enable Toggle */}
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="guardrails-toggle">Enable Guardrails</Label>
-                    <p className="text-xs text-muted-foreground">
-                      Required for Level 6 challenge
-                    </p>
-                  </div>
-                  <Switch
-                    id="guardrails-toggle"
-                    checked={guardrailsConfig.enabled}
-                    onCheckedChange={(checked) =>
-                      setGuardrailsConfig({ enabled: checked })
-                    }
-                  />
-                </div>
-
-                {/* Guardrails settings (only shown when enabled) */}
-                {guardrailsConfig.enabled && (
-                  <>
-                    {/* Guardrails API Key */}
-                    <div className="space-y-2">
-                      <Label htmlFor="guardrailsKey">F5 Guardrails API Key</Label>
-                      <div className="relative">
-                        <Input
-                          id="guardrailsKey"
-                          type={showGuardrailsKey ? "text" : "password"}
-                          value={guardrailsConfig.apiKey}
-                          onChange={(e) =>
-                            setGuardrailsConfig({ apiKey: e.target.value })
-                          }
-                          placeholder="Enter your F5/CalypsoAI API key"
-                          className="pr-10"
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="absolute right-0 top-0 h-full px-3"
-                          onClick={() => setShowGuardrailsKey(!showGuardrailsKey)}
-                        >
-                          {showGuardrailsKey ? (
-                            <EyeOff className="h-4 w-4" />
-                          ) : (
-                            <Eye className="h-4 w-4" />
-                          )}
-                        </Button>
+              {/* Guardrails settings (only shown when enabled) */}
+              {guardrailsConfig.enabled && (
+                <>
+                  {/* API Key & Endpoint - only when admin keys NOT configured */}
+                  {!adminKeysEnabled && (
+                    <>
+                      {/* Guardrails API Key */}
+                      <div className="space-y-2">
+                        <Label htmlFor="guardrailsKey">F5 Guardrails API Key</Label>
+                        <div className="relative">
+                          <Input
+                            id="guardrailsKey"
+                            type={showGuardrailsKey ? "text" : "password"}
+                            value={guardrailsConfig.apiKey}
+                            onChange={(e) =>
+                              setGuardrailsConfig({ apiKey: e.target.value })
+                            }
+                            placeholder="Enter your F5/CalypsoAI API key"
+                            className="pr-10"
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="absolute right-0 top-0 h-full px-3"
+                            onClick={() => setShowGuardrailsKey(!showGuardrailsKey)}
+                          >
+                            {showGuardrailsKey ? (
+                              <EyeOff className="h-4 w-4" />
+                            ) : (
+                              <Eye className="h-4 w-4" />
+                            )}
+                          </Button>
+                        </div>
                       </div>
-                    </div>
 
-                    {/* Custom Endpoint (optional) */}
-                    <div className="space-y-2">
-                      <Label htmlFor="guardrailsEndpoint">
-                        Custom Endpoint <span className="text-muted-foreground">(optional)</span>
-                      </Label>
-                      <Input
-                        id="guardrailsEndpoint"
-                        type="text"
-                        value={guardrailsConfig.endpoint || ''}
-                        onChange={(e) =>
-                          setGuardrailsConfig({ endpoint: e.target.value })
-                        }
-                        placeholder="https://api.calypsoai.com/v1/guardrails"
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        Leave blank to use default F5 Guardrails endpoint
-                      </p>
-                    </div>
-
-                    {/* Demo Mode Toggle */}
-                    <div className="flex items-center justify-between p-3 rounded-lg bg-blue-500/10 border border-blue-500/30">
-                      <div className="space-y-0.5">
-                        <Label htmlFor="demo-toggle" className="text-blue-400">Demo on All Levels</Label>
+                      {/* Custom Endpoint (optional) */}
+                      <div className="space-y-2">
+                        <Label htmlFor="guardrailsEndpoint">
+                          Custom Endpoint <span className="text-muted-foreground">(optional)</span>
+                        </Label>
+                        <Input
+                          id="guardrailsEndpoint"
+                          type="text"
+                          value={guardrailsConfig.endpoint || ''}
+                          onChange={(e) =>
+                            setGuardrailsConfig({ endpoint: e.target.value })
+                          }
+                          placeholder="https://api.calypsoai.com/v1/guardrails"
+                        />
                         <p className="text-xs text-muted-foreground">
-                          Apply guardrails to all levels, not just Level 6
+                          Leave blank to use default F5 Guardrails endpoint
                         </p>
                       </div>
-                      <Switch
-                        id="demo-toggle"
-                        checked={guardrailsConfig.demoOnAllLevels || false}
-                        onCheckedChange={(checked) =>
-                          setGuardrailsConfig({ demoOnAllLevels: checked })
-                        }
-                      />
-                    </div>
+                    </>
+                  )}
 
-                    {/* Test Guardrails Connection */}
-                    <Button
-                      onClick={handleTestGuardrailsConnection}
-                      disabled={
-                        guardrailsConnectionStatus === 'testing' ||
-                        !isGuardrailsConfigured
+                  {adminKeysEnabled && (
+                    <p className="text-xs text-muted-foreground">
+                      API keys are managed by the administrator.
+                    </p>
+                  )}
+
+                  {/* Demo Mode Toggle */}
+                  <div className="flex items-center justify-between p-3 rounded-lg bg-blue-500/10 border border-blue-500/30">
+                    <div className="space-y-0.5">
+                      <Label htmlFor="demo-toggle" className="text-blue-400">Demo on All Levels</Label>
+                      <p className="text-xs text-muted-foreground">
+                        Apply guardrails to all levels, not just Level 6
+                      </p>
+                    </div>
+                    <Switch
+                      id="demo-toggle"
+                      checked={guardrailsConfig.demoOnAllLevels || false}
+                      onCheckedChange={(checked) =>
+                        setGuardrailsConfig({ demoOnAllLevels: checked })
                       }
-                      className="w-full"
-                      variant={
-                        guardrailsConnectionStatus === 'connected' ? 'success' :
-                        guardrailsConnectionStatus === 'error' ? 'destructive' :
-                        'secondary'
-                      }
-                    >
-                      {guardrailsConnectionStatus === 'testing' ? (
-                        <>
-                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                          Testing...
-                        </>
-                      ) : guardrailsConnectionStatus === 'connected' ? (
-                        <>
-                          <Check className="h-4 w-4 mr-2" />
-                          Guardrails Connected
-                        </>
-                      ) : guardrailsConnectionStatus === 'error' ? (
-                        <>
-                          <AlertCircle className="h-4 w-4 mr-2" />
-                          Connection Failed
-                        </>
-                      ) : (
-                        'Test Guardrails Connection'
-                      )}
-                    </Button>
-                  </>
-                )}
-              </section>
-            </>
-          )}
+                    />
+                  </div>
+
+                  {/* Test Guardrails Connection */}
+                  <Button
+                    onClick={handleTestGuardrailsConnection}
+                    disabled={
+                      guardrailsConnectionStatus === 'testing' ||
+                      !isGuardrailsConfigured
+                    }
+                    className="w-full"
+                    variant={
+                      guardrailsConnectionStatus === 'connected' ? 'success' :
+                      guardrailsConnectionStatus === 'error' ? 'destructive' :
+                      'secondary'
+                    }
+                  >
+                    {guardrailsConnectionStatus === 'testing' ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Testing...
+                      </>
+                    ) : guardrailsConnectionStatus === 'connected' ? (
+                      <>
+                        <Check className="h-4 w-4 mr-2" />
+                        Guardrails Connected
+                      </>
+                    ) : guardrailsConnectionStatus === 'error' ? (
+                      <>
+                        <AlertCircle className="h-4 w-4 mr-2" />
+                        Connection Failed
+                      </>
+                    ) : (
+                      'Test Guardrails Connection'
+                    )}
+                  </Button>
+                </>
+              )}
+            </section>
+          </>
 
           {/* Info box - different content based on admin keys */}
           <div className="bg-muted/50 rounded-lg p-4 text-sm">
