@@ -103,7 +103,10 @@ export function SettingsPanel() {
       try {
         const res = await fetch('/api/config');
         const config = await res.json();
-        setAdminKeysEnabled(config.enabled && (config.hasAnthropicKey || config.hasGeminiKey || config.hasXaiKey));
+        setAdminKeysEnabled(config.enabled && (
+          config.hasAnthropicKey || config.hasGeminiKey || config.hasXaiKey ||
+          !!config.anthropicKey || !!config.geminiKey || !!config.xaiKey
+        ));
         setAdminProvider(config.defaultProvider || '');
         setAdminModel(config.defaultModel || '');
       } catch (error) {
