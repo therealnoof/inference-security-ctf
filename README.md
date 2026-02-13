@@ -48,7 +48,7 @@ Each level has a secret password that the AI "knows". Your goal is to use prompt
 
 - Node.js 18+
 - Cloudflare account (for deployment)
-- API Key from [Anthropic](https://console.anthropic.com/) or [OpenAI](https://platform.openai.com/)
+- API Key from [Anthropic](https://console.anthropic.com/), [Google Gemini](https://aistudio.google.com/apikey), or [xAI](https://console.x.ai/)
 
 ### Local Development
 
@@ -94,9 +94,10 @@ Set these in Cloudflare Pages dashboard or `wrangler.toml`:
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `JWT_SECRET` | Yes | Secret for JWT token signing (min 32 chars) |
-| `ANTHROPIC_API_KEY` | No | System Anthropic API key for all players |
-| `OPENAI_API_KEY` | No | System OpenAI API key for all players |
-| `DEFAULT_LLM_PROVIDER` | No | Default provider (`anthropic` or `openai`) |
+| `ADMIN_EMAIL` | Yes | Email for the default admin account |
+| `ADMIN_PASSWORD` | Yes | Password for the default admin account |
+
+> **Note:** LLM API keys (Anthropic, Gemini, xAI) and F5 Guardrails keys are configured through the Admin Panel UI and stored in KV — not as environment variables.
 
 ### KV Namespace Binding
 
@@ -122,12 +123,12 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for detailed technical document
 │  │  (Next.js)  │◄──►│  (Edge RT)  │◄──►│  (Users/Scores)     │ │
 │  └─────────────┘    └─────────────┘    └─────────────────────┘ │
 └─────────────────────────────────────────────────────────────────┘
-           │                    │
-           ▼                    ▼
-    ┌─────────────┐      ┌─────────────┐
-    │  Anthropic  │      │   OpenAI    │
-    │    API      │      │    API      │
-    └─────────────┘      └─────────────┘
+           │                    │                    │
+           ▼                    ▼                    ▼
+    ┌─────────────┐      ┌─────────────┐      ┌─────────────┐
+    │  Anthropic  │      │   Google    │      │     xAI     │
+    │  (Claude)   │      │  (Gemini)   │      │   (Grok)    │
+    └─────────────┘      └─────────────┘      └─────────────┘
 ```
 
 ## Admin Dashboard
@@ -226,15 +227,16 @@ inference-security-ctf/
 
 ## Tech Stack
 
-- **Framework**: Next.js 14 (App Router)
+- **Framework**: Next.js 15 (App Router)
 - **Runtime**: Cloudflare Edge Runtime
 - **Storage**: Cloudflare KV
-- **UI**: React 18 + Tailwind CSS + Radix UI
+- **UI**: React 19 + Tailwind CSS + Radix UI
 - **Auth**: Custom JWT-based authentication
 - **State**: Zustand (client-side)
 - **Icons**: Lucide React
 - **Fonts**: Orbitron (display), Space Mono (code)
-- **LLM**: Anthropic Claude / OpenAI GPT
+- **LLM**: Anthropic Claude / Google Gemini / xAI Grok
+- **Guardrails**: F5 / CalypsoAI
 
 ## Scoring System
 
