@@ -1,350 +1,327 @@
-# Cloudflare Deployment Guide
+# Cloudflare Pages Deployment Guide
 
-This guide covers deploying the Inference Security CTF to Cloudflare Pages with KV storage.
+Deploy the Star Gate CTF to Cloudflare Pages with KV storage. This guide covers both first-time setup and spinning up additional instances on subdomains (e.g. `defcon.stargatectf.com`).
+
+---
+
+## Table of Contents
+
+1. [Architecture Overview](#architecture-overview)
+2. [Prerequisites](#prerequisites)
+3. [Step 1 — Create a KV Namespace](#step-1--create-a-kv-namespace)
+4. [Step 2 — Create the Pages Project](#step-2--create-the-pages-project)
+5. [Step 3 — Set Environment Variables](#step-3--set-environment-variables)
+6. [Step 4 — Bind KV to the Project](#step-4--bind-kv-to-the-project)
+7. [Step 5 — Deploy](#step-5--deploy)
+8. [Step 6 — Custom Domain / Subdomain](#step-6--custom-domain--subdomain)
+9. [Step 7 — Create the Admin Account](#step-7--create-the-admin-account)
+10. [Step 8 — Configure LLM & Guardrails (Admin Panel)](#step-8--configure-llm--guardrails-admin-panel)
+11. [Deploying a Second Instance](#deploying-a-second-instance)
+12. [KV Storage Structure](#kv-storage-structure)
+13. [Useful Wrangler Commands](#useful-wrangler-commands)
+14. [Troubleshooting](#troubleshooting)
+
+---
 
 ## Architecture Overview
 
 ```
-                                    INTERNET
-                                        │
-                                        ▼
-┌───────────────────────────────────────────────────────────────────────────────┐
-│                           CLOUDFLARE GLOBAL NETWORK                            │
-│                                                                                │
-│    ┌─────────────────────────────────────────────────────────────────────┐    │
-│    │                         Edge Location (PoP)                          │    │
-│    │                                                                      │    │
-│    │   ┌──────────────┐                                                  │    │
-│    │   │   DNS/CDN    │◄─── User Request                                 │    │
-│    │   │   Layer      │     https://ctf.example.com                      │    │
-│    │   └──────┬───────┘                                                  │    │
-│    │          │                                                          │    │
-│    │          ▼                                                          │    │
-│    │   ┌──────────────┐     ┌──────────────┐     ┌──────────────┐       │    │
-│    │   │    Static    │     │   Workers    │     │   Durable    │       │    │
-│    │   │    Assets    │     │   Runtime    │     │   Objects    │       │    │
-│    │   │   (cached)   │     │  (compute)   │     │  (optional)  │       │    │
-│    │   └──────────────┘     └──────┬───────┘     └──────────────┘       │    │
-│    │                               │                                     │    │
-│    │                               ▼                                     │    │
-│    │                        ┌──────────────┐                            │    │
-│    │                        │   KV Store   │                            │    │
-│    │                        │   (global)   │                            │    │
-│    │                        └──────────────┘                            │    │
-│    │                                                                      │    │
-│    └─────────────────────────────────────────────────────────────────────┘    │
-│                                                                                │
-└───────────────────────────────────────────────────────────────────────────────┘
-                    │                                    │
-                    ▼                                    ▼
-           ┌───────────────┐                    ┌───────────────┐
-           │   Anthropic   │                    │    OpenAI     │
-           │   API (US)    │                    │   API (US)    │
-           └───────────────┘                    └───────────────┘
+User Browser ──► Cloudflare Edge (Pages + Workers) ──► KV Store
+                         │
+                         ├──► Anthropic API (Claude)
+                         ├──► Google Gemini API
+                         ├──► xAI API (Grok)
+                         └──► CalypsoAI / F5 Guardrails API
 ```
 
-## Traffic Flow
+- **Cloudflare Pages** hosts the Next.js app on the Edge Runtime via `@cloudflare/next-on-pages`.
+- **Cloudflare KV** stores all user accounts, passwords, game progress, and system configuration (LLM keys, guardrails keys, etc.).
+- **No database or server required** — everything runs serverless at the edge.
 
-### Request Lifecycle
+---
 
-```
-User Browser                 Cloudflare Edge              Origin Services
-     │                            │                            │
-     │  1. HTTPS Request          │                            │
-     │  GET /api/leaderboard      │                            │
-     ├───────────────────────────►│                            │
-     │                            │                            │
-     │                            │  2. TLS Termination        │
-     │                            │     DDoS Protection        │
-     │                            │     WAF Rules              │
-     │                            ├──────────┐                 │
-     │                            │          │                 │
-     │                            │◄─────────┘                 │
-     │                            │                            │
-     │                            │  3. Route to Worker        │
-     │                            │     (Edge Runtime)         │
-     │                            ├──────────┐                 │
-     │                            │          │                 │
-     │                            │          ▼                 │
-     │                            │   ┌─────────────┐          │
-     │                            │   │   Next.js   │          │
-     │                            │   │   Handler   │          │
-     │                            │   └──────┬──────┘          │
-     │                            │          │                 │
-     │                            │  4. KV Read                │
-     │                            │          │                 │
-     │                            │          ▼                 │
-     │                            │   ┌─────────────┐          │
-     │                            │   │  KV Store   │          │
-     │                            │   │  (users)    │          │
-     │                            │   └──────┬──────┘          │
-     │                            │          │                 │
-     │                            │  5. Build Response         │
-     │                            │◄─────────┘                 │
-     │                            │                            │
-     │  6. JSON Response          │                            │
-     │◄───────────────────────────┤                            │
-     │                            │                            │
-```
+## Prerequisites
 
-### LLM Proxy Flow
+| Requirement | Notes |
+|---|---|
+| **Node.js 18+** | `node --version` |
+| **Wrangler CLI** | `npm install -g wrangler` then `wrangler --version` |
+| **Cloudflare account** | Free plan works. [dash.cloudflare.com](https://dash.cloudflare.com) |
+| **Git repo access** | The project source code |
 
-```
-User Browser                 Cloudflare Edge              LLM Provider
-     │                            │                            │
-     │  POST /api/chat            │                            │
-     │  {message, level}          │                            │
-     ├───────────────────────────►│                            │
-     │                            │                            │
-     │                            │  1. Verify JWT Cookie      │
-     │                            ├──────────┐                 │
-     │                            │          │                 │
-     │                            │◄─────────┘                 │
-     │                            │                            │
-     │                            │  2. Get API Key from KV    │
-     │                            │          │                 │
-     │                            │          ▼                 │
-     │                            │   ┌─────────────┐          │
-     │                            │   │  KV:config  │          │
-     │                            │   │ {apiKey}    │          │
-     │                            │   └──────┬──────┘          │
-     │                            │          │                 │
-     │                            │  3. Build LLM Request      │
-     │                            │     + System Prompt        │
-     │                            │     + Level Defense        │
-     │                            │          │                 │
-     │                            │          ▼                 │
-     │                            │   POST /v1/messages        │
-     │                            ├───────────────────────────►│
-     │                            │                            │
-     │                            │   LLM Response             │
-     │                            │◄───────────────────────────┤
-     │                            │                            │
-     │  {response}                │                            │
-     │◄───────────────────────────┤                            │
-     │                            │                            │
-```
+---
 
-## Deployment Steps
+## Step 1 — Create a KV Namespace
 
-### 1. Prerequisites
+Each deployment needs its own KV namespace (this keeps user data isolated between instances).
 
+**Option A — Dashboard:**
+1. Go to **Workers & Pages → KV**
+2. Click **Create a namespace**
+3. Name it (e.g. `CTF_KV_DEFCON` or `CTF_KV_PROD`)
+4. Copy the **Namespace ID** — you'll need it later
+
+**Option B — CLI:**
 ```bash
-# Install Node.js 18+
-node --version  # Should be 18.x or higher
-
-# Install Wrangler CLI
-npm install -g wrangler
-
-# Verify installation
-wrangler --version
+wrangler kv namespace create "CTF_KV_DEFCON"
+# Output: { id: "abc123..." }
 ```
 
-### 2. Cloudflare Account Setup
+> **Important:** If you are running multiple instances (e.g. production + defcon), create a **separate** KV namespace for each. This gives each instance its own users, scores, and admin config.
 
-1. Create account at [dash.cloudflare.com](https://dash.cloudflare.com)
-2. Go to **Workers & Pages** > **KV**
-3. Create a new namespace named `CTF_KV`
-4. Note the namespace ID
+---
 
-### 3. Configure wrangler.toml
+## Step 2 — Create the Pages Project
 
-```toml
-name = "inference-security-ctf"
-compatibility_date = "2024-01-01"
-compatibility_flags = ["nodejs_compat"]
+**Option A — Git Integration (Recommended):**
+1. Go to **Workers & Pages → Create**
+2. Select **Pages** → **Connect to Git**
+3. Choose your GitHub/GitLab repository and branch (`master`)
+4. Configure build settings:
 
-[vars]
-JWT_SECRET = "your-secret-key-min-32-chars"
+| Setting | Value |
+|---|---|
+| Framework preset | None |
+| Build command | `npx @cloudflare/next-on-pages` |
+| Build output directory | `.vercel/output/static` |
 
-[[kv_namespaces]]
-binding = "CTF_KV"
-id = "your-kv-namespace-id"
-preview_id = "your-preview-kv-namespace-id"
-```
+5. Click **Save and Deploy** (the first deploy will fail until you add KV bindings — that's OK)
 
-### 4. Set Environment Variables
-
-In Cloudflare Dashboard > Pages > Settings > Environment Variables:
-
-| Variable | Value | Environment |
-|----------|-------|-------------|
-| `JWT_SECRET` | Random 32+ char string | Production |
-| `ANTHROPIC_API_KEY` | sk-ant-... (optional) | Production |
-| `OPENAI_API_KEY` | sk-... (optional) | Production |
-| `DEFAULT_LLM_PROVIDER` | anthropic | Production |
-
-### 5. Build and Deploy
-
+**Option B — Direct Upload via CLI:**
 ```bash
-# Login to Cloudflare
-wrangler login
-
-# Install dependencies
+# Clone and install
+git clone <your-repo-url> && cd inference-security-ctf
 npm install
 
-# Build for Cloudflare Pages
-npm run pages:build
-# or: npx @cloudflare/next-on-pages
+# Build for Cloudflare
+npx @cloudflare/next-on-pages
 
-# Deploy to Cloudflare Pages
-npm run pages:deploy
-# or: wrangler pages deploy .vercel/output/static
+# Create project and deploy
+wrangler pages project create star-gate-ctf-defcon
+wrangler pages deploy .vercel/output/static --project-name=star-gate-ctf-defcon
 ```
 
-### 6. Connect Git Repository (Alternative)
+---
 
-1. Go to Cloudflare Dashboard > Pages
-2. Click **Create a project**
-3. Connect to GitHub/GitLab
-4. Select your repository
-5. Configure build settings:
-   - **Framework**: Next.js
-   - **Build command**: `npx @cloudflare/next-on-pages`
-   - **Output directory**: `.vercel/output/static`
-6. Add environment variables
-7. Deploy
+## Step 3 — Set Environment Variables
+
+In the Cloudflare Dashboard:
+1. Go to **Workers & Pages → your project → Settings → Environment variables**
+2. Add the following for **Production** (and optionally Preview):
+
+| Variable | Value | Required? |
+|---|---|---|
+| `JWT_SECRET` | A random 32+ character string (generate with `openssl rand -base64 32`) | **Yes** |
+| `ADMIN_EMAIL` | Email for the default admin account (e.g. `admin@stargatectf.com`) | **Yes** |
+| `ADMIN_PASSWORD` | Password for the default admin account | **Yes** |
+| `NEXT_PUBLIC_AUTH_PROVIDER` | `basic` (for email/password auth) | No (defaults to `basic`) |
+| `NODE_VERSION` | `18` | Recommended |
+
+> **Note:** LLM API keys (Anthropic, Gemini, xAI) and F5 Guardrails keys are **not** set as environment variables. They are configured through the Admin Panel UI and stored in KV. This makes it easy to rotate keys without redeploying.
+
+### Auth0 (Optional — for Google/GitHub OAuth)
+
+If you want OAuth login in addition to email/password:
+
+| Variable | Value |
+|---|---|
+| `AUTH0_CLIENT_ID` | From your Auth0 dashboard |
+| `AUTH0_CLIENT_SECRET` | From your Auth0 dashboard |
+| `AUTH0_ISSUER` | `https://your-tenant.auth0.com` |
+| `NEXTAUTH_URL` | `https://defcon.stargatectf.com` (your domain) |
+| `NEXT_PUBLIC_AUTH_PROVIDER` | `auth0` |
+
+---
+
+## Step 4 — Bind KV to the Project
+
+This is the most critical step. The app looks for a KV binding named `CTF_KV`.
+
+1. Go to **Workers & Pages → your project → Settings → Bindings**
+2. Under **KV namespace bindings**, click **Add binding**
+3. Set:
+   - **Variable name:** `CTF_KV`
+   - **KV namespace:** Select the namespace you created in Step 1
+4. Click **Save**
+
+> The binding name **must** be exactly `CTF_KV` — the app code references this name.
+
+Also add the **Compatibility flags**:
+1. Go to **Settings → Compatibility flags**
+2. Add: `nodejs_compat_v2`
+3. Set compatibility date to `2024-09-23` or later
+
+---
+
+## Step 5 — Deploy
+
+**If using Git integration:**
+- Push to your connected branch, or go to **Deployments** and click **Retry deployment**
+
+**If using CLI:**
+```bash
+npx @cloudflare/next-on-pages
+wrangler pages deploy .vercel/output/static --project-name=star-gate-ctf-defcon
+```
+
+Verify the deployment:
+1. Visit your `*.pages.dev` URL (shown in the dashboard)
+2. You should see the Star Gate CTF login page with the HAL 9000 eye
+
+---
+
+## Step 6 — Custom Domain / Subdomain
+
+To use a subdomain like `defcon.stargatectf.com`:
+
+### If your domain is already on Cloudflare DNS:
+
+1. Go to **Workers & Pages → your project → Custom domains**
+2. Click **Set up a custom domain**
+3. Enter: `defcon.stargatectf.com`
+4. Cloudflare will automatically create the DNS record
+5. SSL certificate is provisioned automatically (takes a few minutes)
+
+### If your domain is on an external registrar:
+
+1. Add the domain to Cloudflare (transfer DNS or use CNAME setup)
+2. Add a CNAME record:
+   ```
+   defcon  CNAME  your-project.pages.dev
+   ```
+3. Then set up the custom domain in the Pages dashboard as above
+
+---
+
+## Step 7 — Create the Admin Account
+
+On first visit to the site:
+
+1. Go to `https://defcon.stargatectf.com/register`
+2. Register with the **same email** you set in `ADMIN_EMAIL`
+3. This account will automatically get the `superadmin` role
+4. Log in at `/login` with those credentials
+5. You should see the **Admin** button in the top menu bar
+
+> Any other email that registers will get the default `player` role.
+
+---
+
+## Step 8 — Configure LLM & Guardrails (Admin Panel)
+
+1. Click **Admin** in the top menu bar
+2. In the **Provider Settings** section:
+   - Select your LLM provider (Anthropic, Google Gemini, or xAI)
+   - Enter the API key
+   - Choose the model
+   - Click **Test Connection** to verify
+   - Click **Save Configuration**
+3. (Optional) In the **Guardrails** section:
+   - Enter your F5/CalypsoAI API key
+   - Set the endpoint (default: `https://www.us1.calypsoai.app/backend/v1/scans`)
+   - Click **Test Connection** to verify
+   - Click **Save Configuration**
+4. Toggle **Enable System Keys** to activate
+
+Once enabled, all players will use the admin-configured LLM — they don't need their own API keys.
+
+---
+
+## Deploying a Second Instance
+
+To run a separate instance (e.g. for DEF CON vs. a backup):
+
+1. **Create a new KV namespace** (Step 1) — this gives the instance its own isolated data
+2. **Create a new Pages project** (Step 2) — pointed at the same Git repo/branch
+3. **Set environment variables** (Step 3) — use a **different** `JWT_SECRET` for security isolation
+4. **Bind the new KV namespace** (Step 4) — bind it as `CTF_KV`
+5. **Deploy** (Step 5)
+6. **Add your subdomain** (Step 6) — e.g. `defcon.stargatectf.com`
+7. **Register admin & configure** (Steps 7-8)
+
+### Quick reference — what's shared vs. isolated:
+
+| Aspect | Shared? | Notes |
+|---|---|---|
+| Source code | Yes | Same Git repo, same branch |
+| KV data (users, scores, config) | **No** | Each instance has its own KV namespace |
+| LLM API keys | **No** | Configured per-instance in Admin panel |
+| JWT sessions | **No** | Different `JWT_SECRET` per instance |
+| Custom domain | **No** | Each instance gets its own subdomain |
+
+---
 
 ## KV Storage Structure
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                      CTF_KV Namespace                            │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                  │
-│  KEY: "users"                                                   │
-│  ┌───────────────────────────────────────────────────────────┐  │
-│  │ [                                                          │  │
-│  │   {                                                        │  │
-│  │     "id": "abc123",                                        │  │
-│  │     "email": "player@example.com",                         │  │
-│  │     "displayName": "Player One",                           │  │
-│  │     "role": "player",                                      │  │
-│  │     "totalScore": 1500,                                    │  │
-│  │     "levelsCompleted": 4,                                  │  │
-│  │     ...                                                    │  │
-│  │   },                                                       │  │
-│  │   ...                                                      │  │
-│  │ ]                                                          │  │
-│  └───────────────────────────────────────────────────────────┘  │
-│                                                                  │
-│  KEY: "config"                                                  │
-│  ┌───────────────────────────────────────────────────────────┐  │
-│  │ {                                                          │  │
-│  │   "enabled": true,                                         │  │
-│  │   "defaultProvider": "anthropic",                          │  │
-│  │   "anthropicKey": "sk-ant-...",                            │  │
-│  │   "openaiKey": "sk-...",                                   │  │
-│  │   "guardrailsKey": "..."                                   │  │
-│  │ }                                                          │  │
-│  └───────────────────────────────────────────────────────────┘  │
-│                                                                  │
-└─────────────────────────────────────────────────────────────────┘
-```
+The app stores data under these KV keys:
 
-## Edge Runtime Considerations
+| Key | Contents |
+|---|---|
+| `ctf:users` | JSON array of all user accounts (id, email, name, role, scores, levels) |
+| `ctf:passwords` | JSON object mapping user IDs to hashed passwords |
+| `ctf:system-config` | System configuration (LLM provider, API keys, guardrails config, default model) |
 
-### Supported APIs
+---
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    Edge Runtime API Support                      │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                  │
-│  ✅ SUPPORTED                      ❌ NOT SUPPORTED             │
-│  ───────────────                   ─────────────────            │
-│  • fetch()                         • Node.js fs module          │
-│  • Request/Response                • Node.js child_process      │
-│  • Headers                         • Node.js crypto (partial)   │
-│  • URL/URLSearchParams             • process.env (use vars)     │
-│  • TextEncoder/Decoder             • __dirname/__filename       │
-│  • crypto.subtle                   • require() for node modules │
-│  • atob/btoa                       • Long-running processes     │
-│  • setTimeout (limited)            • Persistent connections     │
-│  • console.log                     • File system access         │
-│  • JSON.parse/stringify            • Native addons              │
-│  • KV bindings                     • WebSocket servers          │
-│                                                                  │
-└─────────────────────────────────────────────────────────────────┘
-```
-
-### Request Limits
-
-| Resource | Limit |
-|----------|-------|
-| Request size | 100 MB |
-| Response size | Unlimited (streaming) |
-| CPU time | 50 ms (free) / 30 sec (paid) |
-| Memory | 128 MB |
-| Subrequests | 50 per request |
-| KV reads | 1000 per request |
-| KV writes | 1 per request |
-
-## Monitoring & Debugging
-
-### View Logs
+## Useful Wrangler Commands
 
 ```bash
-# Real-time logs
-wrangler pages deployment tail
+# Authenticate with Cloudflare
+wrangler login
 
-# Or in dashboard:
-# Workers & Pages > Your Project > Deployments > View Logs
+# List KV namespaces
+wrangler kv namespace list
+
+# List keys in a namespace
+wrangler kv key list --namespace-id=<NAMESPACE_ID>
+
+# Read a key value
+wrangler kv key get "ctf:users" --namespace-id=<NAMESPACE_ID>
+
+# Read system config
+wrangler kv key get "ctf:system-config" --namespace-id=<NAMESPACE_ID>
+
+# Delete a key (e.g. to reset all users)
+wrangler kv key delete "ctf:users" --namespace-id=<NAMESPACE_ID>
+
+# Tail live logs from a deployment
+wrangler pages deployment tail --project-name=<PROJECT_NAME>
+
+# Build and deploy
+npx @cloudflare/next-on-pages && wrangler pages deploy .vercel/output/static --project-name=<PROJECT_NAME>
 ```
 
-### KV Management
-
-```bash
-# List keys
-wrangler kv:key list --namespace-id=<your-id>
-
-# Get value
-wrangler kv:key get "users" --namespace-id=<your-id>
-
-# Put value
-wrangler kv:key put "config" '{"enabled":true}' --namespace-id=<your-id>
-
-# Delete key
-wrangler kv:key delete "key-name" --namespace-id=<your-id>
-```
-
-## Custom Domain Setup
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                     DNS Configuration                            │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                  │
-│  Option 1: Cloudflare-managed domain                            │
-│  ─────────────────────────────────                              │
-│  ctf.yourdomain.com  CNAME  your-project.pages.dev              │
-│                      (Proxied through Cloudflare)               │
-│                                                                  │
-│  Option 2: External domain                                      │
-│  ────────────────────────                                       │
-│  1. Add domain in Pages > Custom domains                        │
-│  2. Add CNAME record at your registrar                          │
-│  3. SSL certificate auto-provisioned                            │
-│                                                                  │
-└─────────────────────────────────────────────────────────────────┘
-```
+---
 
 ## Troubleshooting
 
-### Common Issues
-
 | Issue | Solution |
-|-------|----------|
-| KV not found | Verify binding name matches `CTF_KV` |
-| JWT errors | Check `JWT_SECRET` is set and 32+ chars |
-| CORS errors | Add appropriate headers in API routes |
-| Build fails | Ensure `nodejs_compat` flag is set |
-| 404 on routes | Check `next.config.js` has edge runtime |
+|---|---|
+| **500 error on all pages** | Check that `CTF_KV` binding exists in Settings → Bindings |
+| **"KV not found" in logs** | The binding name must be exactly `CTF_KV` (case-sensitive) |
+| **Login doesn't work** | Verify `JWT_SECRET` is set in environment variables |
+| **Admin button not showing** | Register with the exact `ADMIN_EMAIL` address, then log out and back in |
+| **LLM calls failing** | Go to Admin panel, verify API key, click Test Connection |
+| **Build fails** | Ensure `nodejs_compat_v2` compatibility flag is set |
+| **OAuth not working** | Set `NEXT_PUBLIC_AUTH_PROVIDER=auth0` and configure Auth0 variables |
+| **Old data from previous deploy** | If reusing a KV namespace, old config may reference renamed fields. Delete `ctf:system-config` and reconfigure in Admin |
+| **CORS errors on guardrails** | Guardrails calls go through `/api/guardrails` server proxy — ensure you're not calling CalypsoAI directly from the browser |
 
-### Debug Checklist
+### Build Command Reference
 
-1. Check deployment logs in dashboard
-2. Verify environment variables are set
-3. Confirm KV namespace is bound
-4. Test API routes individually
-5. Check browser console for client errors
+```bash
+# Full build for Cloudflare Pages
+npx @cloudflare/next-on-pages
+
+# Output goes to: .vercel/output/static
+# This directory is what gets deployed
+```
+
+### Compatibility Settings
+
+These must be set in the Pages project settings:
+
+| Setting | Value |
+|---|---|
+| Compatibility date | `2024-09-23` or later |
+| Compatibility flags | `nodejs_compat_v2` |
