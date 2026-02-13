@@ -23,10 +23,10 @@ export type LLMProvider = 'anthropic' | 'gemini' | 'xai' | 'local';
  */
 export const AVAILABLE_MODELS: Record<LLMProvider, string[]> = {
   anthropic: [
+    'claude-opus-4-6',
+    'claude-sonnet-4-5-20250929',
+    'claude-haiku-4-5-20251001',
     'claude-sonnet-4-20250514',
-    'claude-3-5-sonnet-20241022',
-    'claude-3-5-haiku-20241022',
-    'claude-3-opus-20240229',
   ],
   gemini: [
     'gemini-2.0-flash',

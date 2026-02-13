@@ -99,7 +99,7 @@ async function testAnthropicConnection(apiKey: string): Promise<boolean> {
         'anthropic-dangerous-direct-browser-access': 'true',
       },
       body: JSON.stringify({
-        model: 'claude-3-5-haiku-20241022',  // Use cheapest model for test
+        model: 'claude-haiku-4-5-20251001',  // Use cheapest model for test
         max_tokens: 10,
         messages: [{ role: 'user', content: 'Hi' }],
       }),

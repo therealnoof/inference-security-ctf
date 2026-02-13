@@ -81,6 +81,7 @@ export function SettingsPanel() {
   // Check if admin has provided system-wide API keys
   const [adminKeysEnabled, setAdminKeysEnabled] = useState(false);
   const [adminProvider, setAdminProvider] = useState<string>('');
+  const [adminModel, setAdminModel] = useState<string>('');
 
   // Password change state
   const [currentPassword, setCurrentPassword] = useState('');
@@ -104,6 +105,7 @@ export function SettingsPanel() {
         const config = await res.json();
         setAdminKeysEnabled(config.enabled && (config.hasAnthropicKey || config.hasGeminiKey || config.hasXaiKey));
         setAdminProvider(config.defaultProvider || '');
+        setAdminModel(config.defaultModel || '');
       } catch (error) {
         console.error('Failed to fetch system config:', error);
       }
@@ -264,7 +266,7 @@ export function SettingsPanel() {
                 </div>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground mt-1">
                   <span>Provider: <strong className="text-foreground">{adminProvider === 'anthropic' ? 'Anthropic (Claude)' : adminProvider === 'xai' ? 'xAI (Grok)' : 'Google (Gemini)'}</strong></span>
-                  <span>Model: <strong className="text-foreground">{adminProvider === 'anthropic' ? 'claude-sonnet-4-20250514' : adminProvider === 'xai' ? 'grok-3-fast' : 'gemini-2.0-flash'}</strong></span>
+                  <span>Model: <strong className="text-foreground">{adminModel || 'Not configured'}</strong></span>
                 </div>
                 <p className="text-xs text-muted-foreground mt-2">
                   No additional configuration needed - just start playing!

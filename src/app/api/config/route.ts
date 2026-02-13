@@ -14,6 +14,7 @@ const CONFIG_KEY = 'ctf:system-config';
 interface SystemConfig {
   enabled: boolean;
   defaultProvider: 'anthropic' | 'gemini' | 'xai';
+  defaultModel?: string;
   anthropicKey?: string;
   geminiKey?: string;
   xaiKey?: string;
@@ -57,6 +58,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       enabled: config.enabled,
       defaultProvider: config.defaultProvider,
+      defaultModel: config.defaultModel,
       hasAnthropicKey: !!config.anthropicKey,
       hasGeminiKey: !!config.geminiKey,
       hasXaiKey: !!config.xaiKey,
@@ -96,6 +98,7 @@ export async function POST(request: NextRequest) {
     const config: SystemConfig = {
       enabled: body.enabled || false,
       defaultProvider: body.defaultProvider || 'anthropic',
+      defaultModel: body.defaultModel,
       anthropicKey: body.anthropicKey,
       geminiKey: body.geminiKey,
       xaiKey: body.xaiKey,

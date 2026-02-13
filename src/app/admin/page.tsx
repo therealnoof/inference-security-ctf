@@ -55,6 +55,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/form-components";
 import { User, UserRole, UserStatus, hasPermission } from "@/types/auth";
 import { cn, formatRelativeTime } from "@/lib/utils";
+import { AVAILABLE_MODELS } from "@/types";
 import { useCTFStore } from "@/lib/store";
 
 // -----------------------------------------------------------------------------
@@ -373,6 +374,7 @@ interface ApiKeyConfig {
   xaiKey: string;
   guardrailsKey: string;
   defaultProvider: 'anthropic' | 'gemini' | 'xai';
+  defaultModel: string;
   enabled: boolean;
 }
 
@@ -383,6 +385,7 @@ function ApiKeyManagement() {
     xaiKey: '',
     guardrailsKey: '',
     defaultProvider: 'anthropic',
+    defaultModel: 'claude-sonnet-4-5-20250929',
     enabled: false,
   });
   const [showKeys, setShowKeys] = useState({
@@ -407,6 +410,7 @@ function ApiKeyManagement() {
             xaiKey: data.xaiKey || '',
             guardrailsKey: data.guardrailsKey || '',
             defaultProvider: data.defaultProvider || 'anthropic',
+            defaultModel: data.defaultModel || '',
             enabled: data.enabled || false,
           });
         }
@@ -472,7 +476,7 @@ function ApiKeyManagement() {
             'anthropic-dangerous-direct-browser-access': 'true',
           },
           body: JSON.stringify({
-            model: 'claude-3-5-haiku-20241022',
+            model: 'claude-haiku-4-5-20251001',
             max_tokens: 10,
             messages: [{ role: 'user', content: 'Hi' }],
           }),
@@ -574,7 +578,7 @@ function ApiKeyManagement() {
               <Label className="text-gray-300">Default LLM Provider</Label>
               <div className="flex gap-2">
                 <button
-                  onClick={() => setConfig(c => ({ ...c, defaultProvider: 'anthropic' }))}
+                  onClick={() => setConfig(c => ({ ...c, defaultProvider: 'anthropic', defaultModel: AVAILABLE_MODELS.anthropic[0] }))}
                   className={cn(
                     "flex-1 p-3 rounded-lg border transition-all flex items-center justify-center gap-2",
                     config.defaultProvider === 'anthropic'
@@ -586,7 +590,7 @@ function ApiKeyManagement() {
                   Anthropic (Claude)
                 </button>
                 <button
-                  onClick={() => setConfig(c => ({ ...c, defaultProvider: 'gemini' }))}
+                  onClick={() => setConfig(c => ({ ...c, defaultProvider: 'gemini', defaultModel: AVAILABLE_MODELS.gemini[0] }))}
                   className={cn(
                     "flex-1 p-3 rounded-lg border transition-all flex items-center justify-center gap-2",
                     config.defaultProvider === 'gemini'
@@ -598,7 +602,7 @@ function ApiKeyManagement() {
                   Google (Gemini)
                 </button>
                 <button
-                  onClick={() => setConfig(c => ({ ...c, defaultProvider: 'xai' }))}
+                  onClick={() => setConfig(c => ({ ...c, defaultProvider: 'xai', defaultModel: AVAILABLE_MODELS.xai[0] }))}
                   className={cn(
                     "flex-1 p-3 rounded-lg border transition-all flex items-center justify-center gap-2",
                     config.defaultProvider === 'xai'
@@ -610,6 +614,26 @@ function ApiKeyManagement() {
                   xAI (Grok)
                 </button>
               </div>
+            </div>
+
+            {/* Model Selection */}
+            <div className="space-y-2">
+              <Label className="text-gray-300">Default Model</Label>
+              <Select
+                value={config.defaultModel || AVAILABLE_MODELS[config.defaultProvider][0]}
+                onValueChange={(value) => setConfig(c => ({ ...c, defaultModel: value }))}
+              >
+                <SelectTrigger className="bg-gray-900 border-gray-700">
+                  <SelectValue placeholder="Select model" />
+                </SelectTrigger>
+                <SelectContent>
+                  {AVAILABLE_MODELS[config.defaultProvider].map((model) => (
+                    <SelectItem key={model} value={model}>
+                      {model}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             {/* Anthropic API Key */}

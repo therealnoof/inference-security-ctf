@@ -61,6 +61,7 @@ interface CTFStore {
   systemConfig: {
     enabled: boolean;
     defaultProvider: 'anthropic' | 'gemini' | 'xai';
+    defaultModel?: string;
     anthropicKey?: string;
     geminiKey?: string;
     xaiKey?: string;
@@ -83,7 +84,7 @@ interface CTFStore {
 const defaultLLMConfig: LLMConfig = {
   provider: 'anthropic',
   apiKey: '',
-  model: 'claude-sonnet-4-20250514',
+  model: 'claude-sonnet-4-5-20250929',
   temperature: 0.7,
   maxTokens: 1024,
 };
@@ -227,6 +228,7 @@ export const useCTFStore = create<CTFStore>()(
               systemConfig: {
                 enabled: data.enabled || false,
                 defaultProvider: data.defaultProvider || 'anthropic',
+                defaultModel: data.defaultModel,
                 // Actual keys (only returned to admins)
                 anthropicKey: data.anthropicKey,
                 geminiKey: data.geminiKey,
@@ -395,17 +397,13 @@ export const getEffectiveLLMConfig = () => {
       (systemConfig.defaultProvider === 'xai' && systemConfig.hasXaiKey);
 
     if (hasKey) {
-      // Determine the default model for the provider
-      let defaultModel: string;
-      if (systemConfig.defaultProvider === 'anthropic') {
-        defaultModel = 'claude-sonnet-4-20250514';
-      } else if (systemConfig.defaultProvider === 'gemini') {
-        defaultModel = 'gemini-2.0-flash';
-      } else if (systemConfig.defaultProvider === 'xai') {
-        defaultModel = 'grok-3-fast';
-      } else {
-        defaultModel = userConfig.model;
-      }
+      // Use admin-configured model, or fall back to first available for the provider
+      const defaultModel = systemConfig.defaultModel || (
+        systemConfig.defaultProvider === 'anthropic' ? 'claude-sonnet-4-5-20250929' :
+        systemConfig.defaultProvider === 'gemini' ? 'gemini-2.0-flash' :
+        systemConfig.defaultProvider === 'xai' ? 'grok-3-fast' :
+        userConfig.model
+      );
 
       return {
         ...userConfig,

@@ -16,6 +16,7 @@ const CONFIG_KEY = 'ctf:system-config';
 interface SystemConfig {
   enabled: boolean;
   defaultProvider: 'anthropic' | 'gemini' | 'xai';
+  defaultModel?: string;
   anthropicKey?: string;
   geminiKey?: string;
   xaiKey?: string;
@@ -80,6 +81,7 @@ export async function POST(request: NextRequest) {
     // Determine which API key to use
     let effectiveApiKey = apiKey;
     let effectiveProvider = provider || 'anthropic';
+    let systemDefaultModel: string | undefined;
 
     // If no user key provided, try to use system key
     if (!effectiveApiKey || effectiveApiKey.length === 0) {
@@ -91,6 +93,7 @@ export async function POST(request: NextRequest) {
 
         if (config.enabled) {
           effectiveProvider = config.defaultProvider;
+          systemDefaultModel = config.defaultModel;
           if (config.defaultProvider === 'anthropic') {
             effectiveApiKey = config.anthropicKey;
           } else if (config.defaultProvider === 'gemini') {
@@ -111,7 +114,7 @@ export async function POST(request: NextRequest) {
 
     // Make the LLM request
     if (effectiveProvider === 'anthropic') {
-      const effectiveModel = model || 'claude-sonnet-4-20250514';
+      const effectiveModel = model || systemDefaultModel || 'claude-sonnet-4-5-20250929';
 
       const response = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
@@ -150,7 +153,7 @@ export async function POST(request: NextRequest) {
       });
     } else if (effectiveProvider === 'gemini') {
       // Gemini request
-      const effectiveModel = model || 'gemini-2.0-flash';
+      const effectiveModel = model || systemDefaultModel || 'gemini-2.0-flash';
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${effectiveModel}:generateContent?key=${effectiveApiKey}`,
         {
@@ -198,7 +201,7 @@ export async function POST(request: NextRequest) {
           'Authorization': `Bearer ${effectiveApiKey}`,
         },
         body: JSON.stringify({
-          model: model || 'grok-3-fast',
+          model: model || systemDefaultModel || 'grok-3-fast',
           messages: [
             { role: 'system', content: systemPrompt },
             { role: 'user', content: userMessage },
@@ -221,7 +224,7 @@ export async function POST(request: NextRequest) {
 
       return NextResponse.json({
         content: text,
-        model: model || 'grok-3-fast',
+        model: model || systemDefaultModel || 'grok-3-fast',
         provider: 'xai',
       });
     } else {
