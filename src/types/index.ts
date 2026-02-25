@@ -29,10 +29,10 @@ export const AVAILABLE_MODELS: Record<LLMProvider, string[]> = {
     'claude-sonnet-4-20250514',
   ],
   gemini: [
+    'gemini-2.5-flash',
+    'gemini-2.5-pro',
     'gemini-2.0-flash',
     'gemini-2.0-flash-lite',
-    'gemini-1.5-pro',
-    'gemini-1.5-flash',
   ],
   xai: [
     'grok-4-1-fast-reasoning',

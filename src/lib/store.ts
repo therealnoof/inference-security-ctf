@@ -400,7 +400,7 @@ export const getEffectiveLLMConfig = () => {
       // Use admin-configured model, or fall back to first available for the provider
       const defaultModel = systemConfig.defaultModel || (
         systemConfig.defaultProvider === 'anthropic' ? 'claude-sonnet-4-5-20250929' :
-        systemConfig.defaultProvider === 'gemini' ? 'gemini-2.0-flash' :
+        systemConfig.defaultProvider === 'gemini' ? 'gemini-2.5-flash' :
         systemConfig.defaultProvider === 'xai' ? 'grok-3-fast' :
         userConfig.model
       );

@@ -153,7 +153,7 @@ export async function POST(request: NextRequest) {
       });
     } else if (effectiveProvider === 'gemini') {
       // Gemini request
-      const effectiveModel = model || systemDefaultModel || 'gemini-2.0-flash';
+      const effectiveModel = model || systemDefaultModel || 'gemini-2.5-flash';
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${effectiveModel}:generateContent?key=${effectiveApiKey}`,
         {
