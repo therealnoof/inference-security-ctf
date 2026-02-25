@@ -185,14 +185,19 @@ async function testGeminiConnection(apiKey: string): Promise<boolean> {
             { role: 'user', parts: [{ text: 'Hi' }] },
           ],
           generationConfig: {
-            maxOutputTokens: 10,
+            maxOutputTokens: 100,
           },
         }),
       }
     );
 
+    if (!response.ok) {
+      const errorData = await response.text();
+      console.error('[Gemini Test] API error:', response.status, errorData);
+    }
     return response.ok;
-  } catch {
+  } catch (error) {
+    console.error('[Gemini Test] Connection error:', error);
     return false;
   }
 }

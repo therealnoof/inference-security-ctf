@@ -490,10 +490,14 @@ function ApiKeyManagement() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               contents: [{ role: 'user', parts: [{ text: 'Hi' }] }],
-              generationConfig: { maxOutputTokens: 10 },
+              generationConfig: { maxOutputTokens: 100 },
             }),
           }
         );
+        if (!res.ok) {
+          const errorData = await res.text();
+          console.error('[Gemini Test] API error:', res.status, errorData);
+        }
         ok = res.ok;
       } else if (provider === 'xai') {
         const res = await fetch('https://api.x.ai/v1/chat/completions', {
