@@ -56,8 +56,8 @@ User Browser ──► Cloudflare Edge (Pages + Workers) ──► KV Store
 Each deployment needs its own KV namespace (this keeps user data isolated between instances).
 
 **Option A — Dashboard:**
-1. In the left sidebar, go to **Storage & Databases → KV**
-2. Click **Create a namespace**
+1. In the left sidebar, go to **Storage & Databases → Workers KV**
+2. Click **Create Instance** (top right), then **Create a KV namespace**
 3. Name it (e.g. `CTF_KV_DEFCON` or `CTF_KV_PROD`)
 4. Copy the **Namespace ID** — you'll need it later
 
@@ -138,6 +138,8 @@ If you want OAuth login in addition to email/password:
 ## Step 4 — Bind KV to the Project
 
 This is the most critical step. The app looks for a KV binding named `CTF_KV`.
+
+> **Important:** KV bindings are managed per-project in the Cloudflare dashboard (not in `wrangler.toml`). This allows multiple Pages projects to use the same repo while each pointing to its own KV namespace. **Every Pages project must have this binding configured manually.**
 
 1. Go to **Workers & Pages → your project → Settings → Bindings**
 2. Under **KV namespace bindings**, click **Add binding**

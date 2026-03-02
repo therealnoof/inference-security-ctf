@@ -4,11 +4,8 @@ compatibility_date = "2024-09-23"
 compatibility_flags = ["nodejs_compat_v2"]
 pages_build_output_dir = ".vercel/output/static"
 
-# KV Namespace for user data storage
-# You'll need to create this in Cloudflare dashboard:
-# 1. Go to Workers & Pages > KV
-# 2. Create a namespace called "CTF_USERS"
-# 3. Copy the ID and add it below (or set via dashboard bindings)
-[[kv_namespaces]]
-binding = "CTF_KV"
-id = "bf37b4f02350469f901ab117906f82b9"
+# KV Namespace binding is managed per-project in the Cloudflare dashboard.
+# Go to Workers & Pages → your project → Settings → Bindings and add:
+#   Variable name: CTF_KV
+#   KV namespace: (select the namespace for this instance)
+# This allows multiple instances to use separate KV namespaces from the same repo.
