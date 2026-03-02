@@ -56,10 +56,12 @@ User Browser ──► Cloudflare Edge (Pages + Workers) ──► KV Store
 Each deployment needs its own KV namespace (this keeps user data isolated between instances).
 
 **Option A — Dashboard:**
-1. Go to **Workers & Pages → KV**
+1. In the left sidebar, go to **Storage & Databases → KV**
 2. Click **Create a namespace**
 3. Name it (e.g. `CTF_KV_DEFCON` or `CTF_KV_PROD`)
 4. Copy the **Namespace ID** — you'll need it later
+
+> **Note:** KV namespaces are standalone resources — you don't need to create a Worker first. You create the namespace here, then bind it to your Pages project in Step 4.
 
 **Option B — CLI:**
 ```bash
