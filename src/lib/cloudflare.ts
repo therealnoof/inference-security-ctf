@@ -74,8 +74,9 @@ export function getKV(): KVNamespace {
     const ctx = getRequestContext();
     return (ctx.env as CloudflareEnv).CTF_KV;
   } catch (error) {
-    // Local development - use in-memory store
-    if (process.env.NODE_ENV === 'development') {
+    // Use in-memory store for local development and Docker deployments
+    // (where Cloudflare KV is not available)
+    if (process.env.NODE_ENV === 'development' || !process.env.CLOUDFLARE_PAGES) {
       return inMemoryKV;
     }
     throw error;

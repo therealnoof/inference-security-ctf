@@ -261,7 +261,8 @@ Score = Base Points + Time Bonus - Attempt Penalty
 ## Documentation
 
 - [Architecture Guide](docs/ARCHITECTURE.md) - Technical deep-dive
-- [Cloudflare Deployment](docs/CLOUDFLARE.md) - Step-by-step deployment
+- [Cloudflare Deployment](docs/CLOUDFLARE.md) - Deploy to Cloudflare Pages + KV
+- [Docker Deployment](docs/DOCKER.md) - Deploy on Ubuntu/Linux with Docker
 - [API Reference](docs/API.md) - All endpoints documented
 
 ## Contributing
