@@ -125,6 +125,8 @@ In the Cloudflare Dashboard:
 
 ### Auth0 (Optional — for Google/GitHub OAuth)
 
+> **Note:** You will need to create a free Auth0 developer account if you want to use the Auth0/SSO feature. Creating an account is out of scope for this guide but you can find information at [https://auth0.com/signup](https://auth0.com/signup).
+
 If you want OAuth login in addition to email/password:
 
 | Variable | Value |
