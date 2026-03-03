@@ -76,8 +76,8 @@ wrangler kv namespace create "CTF_KV_DEFCON"
 ## Step 2 — Create the Pages Project
 
 **Option A — Git Integration (Recommended):**
-1. Go to **Workers & Pages → Create**
-2. Select **Pages** → **Connect to Git**
+1. Go to **Workers & Pages**, click the **+ Add** icon (top right), and select **Pages**
+2. Click **Connect to Git**
 3. Choose your GitHub/GitLab repository and branch (`master`)
 4. Configure build settings:
 
@@ -116,6 +116,8 @@ In the Cloudflare Dashboard:
 | `JWT_SECRET` | A random 32+ character string (generate with `openssl rand -base64 32`) | **Yes** |
 | `ADMIN_EMAIL` | Email for the default admin account (e.g. `admin@stargatectf.com`) | **Yes** |
 | `ADMIN_PASSWORD` | Password for the default admin account | **Yes** |
+
+> **Note:** `ADMIN_EMAIL` and `ADMIN_PASSWORD` are only used during **initial registration** to assign the `superadmin` role. Once registered, the password is hashed and stored in KV. Changing these env vars later will **not** update the existing account — use the in-app password change feature instead.
 | `NEXT_PUBLIC_AUTH_PROVIDER` | `basic` (for email/password auth) | No (defaults to `basic`) |
 | `NODE_VERSION` | `18` | Recommended |
 
@@ -127,11 +129,25 @@ If you want OAuth login in addition to email/password:
 
 | Variable | Value |
 |---|---|
-| `AUTH0_CLIENT_ID` | From your Auth0 dashboard |
-| `AUTH0_CLIENT_SECRET` | From your Auth0 dashboard |
-| `AUTH0_ISSUER` | `https://your-tenant.auth0.com` |
-| `NEXTAUTH_URL` | `https://defcon.stargatectf.com` (your domain) |
+| `AUTH0_CLIENT_ID` | From your Auth0 application settings |
+| `AUTH0_CLIENT_SECRET` | From your Auth0 application settings |
+| `AUTH0_ISSUER` | `https://your-tenant.auth0.com` (**must** include `https://`) |
+| `NEXTAUTH_URL` | `https://defcon.stargatectf.com` (your instance's domain) |
 | `NEXT_PUBLIC_AUTH_PROVIDER` | `auth0` |
+
+> **Important:** If an env var doesn't seem to take effect after saving and redeploying, try **deleting** the variable and re-creating it. Cloudflare can sometimes cache old values.
+
+**Auth0 Application Settings** — In your Auth0 dashboard, configure these for each instance URL:
+
+| Setting | Value |
+|---|---|
+| **Application Type** | Regular Web Application |
+| **Allowed Callback URLs** | `https://your-domain.com/api/auth/callback/auth0` |
+| **Allowed Logout URLs** | `https://your-domain.com` |
+| **Allowed Web Origins** | `https://your-domain.com` |
+| **Grant Types** (Advanced Settings) | Authorization Code must be enabled |
+
+If using multiple instances with the same Auth0 application, add all URLs as comma-separated values (e.g. `https://stargatectf.com/api/auth/callback/auth0, https://defcon.stargatectf.com/api/auth/callback/auth0`).
 
 ---
 
@@ -160,7 +176,8 @@ Also add the **Compatibility flags**:
 ## Step 5 — Deploy
 
 **If using Git integration:**
-- Push to your connected branch, or go to **Deployments** and click **Retry deployment**
+- Push to your connected branch — Cloudflare auto-deploys on each commit
+- Or go to **Deployments** and click **Retry deployment** to redeploy manually
 
 **If using CLI:**
 ```bash
@@ -307,7 +324,9 @@ npx @cloudflare/next-on-pages && wrangler pages deploy .vercel/output/static --p
 | **Admin button not showing** | Register with the exact `ADMIN_EMAIL` address, then log out and back in |
 | **LLM calls failing** | Go to Admin panel, verify API key, click Test Connection |
 | **Build fails** | Ensure `nodejs_compat_v2` compatibility flag is set |
-| **OAuth not working** | Set `NEXT_PUBLIC_AUTH_PROVIDER=auth0` and configure Auth0 variables |
+| **OAuth not working** | Set `NEXT_PUBLIC_AUTH_PROVIDER=auth0` and configure Auth0 variables. Ensure `AUTH0_ISSUER` includes `https://` |
+| **Auth0 "access_denied"** | Verify `AUTH0_CLIENT_SECRET` is set correctly. Try deleting and re-creating the env var |
+| **Env var changes not taking effect** | Delete the variable and re-create it, then redeploy. Cloudflare can cache old values |
 | **Old data from previous deploy** | If reusing a KV namespace, old config may reference renamed fields. Delete `ctf:system-config` and reconfigure in Admin |
 | **CORS errors on guardrails** | Guardrails calls go through `/api/guardrails` server proxy — ensure you're not calling CalypsoAI directly from the browser |
 
