@@ -86,13 +86,6 @@ async function exchangeCodeForTokens(code: string): Promise<any> {
   if (!response.ok) {
     const error = await response.text();
     console.error('Token exchange failed:', error);
-    console.error('Token exchange details:', {
-      issuer: config.AUTH0_ISSUER,
-      client_id: config.AUTH0_CLIENT_ID,
-      redirect_uri: `${config.NEXTAUTH_URL}/api/auth/callback/auth0`,
-      has_secret: !!config.AUTH0_CLIENT_SECRET,
-      secret_length: config.AUTH0_CLIENT_SECRET?.length || 0,
-    });
     throw new Error('Failed to exchange code for tokens');
   }
 
