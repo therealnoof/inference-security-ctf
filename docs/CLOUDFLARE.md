@@ -318,6 +318,18 @@ npx @cloudflare/next-on-pages && wrangler pages deploy .vercel/output/static --p
 
 ## Troubleshooting
 
+### Viewing Real-time Logs
+
+To stream live logs from your deployment (useful for debugging Auth0, KV, and API errors):
+
+1. Go to **Workers & Pages → your project → Deployments**
+2. Click on the active deployment
+3. Click **Functions**
+4. Click **Real-time Logs**
+5. Click **Begin log stream**
+
+All `console.error` and `console.log` output from your edge functions will appear here in real time.
+
 | Issue | Solution |
 |---|---|
 | **500 error on all pages** | Check that `CTF_KV` binding exists in Settings → Bindings |
