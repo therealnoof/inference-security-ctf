@@ -325,7 +325,7 @@ To stream live logs from your deployment (useful for debugging Auth0, KV, and AP
 1. Go to **Workers & Pages → your project → Deployments**
 2. Click on the active deployment
 3. Click **Functions**
-4. Click **Real-time Logs**
+4. Scroll down to the **Real-time Logs** section (below KV namespace bindings)
 5. Click **Begin log stream**
 
 All `console.error` and `console.log` output from your edge functions will appear here in real time.
