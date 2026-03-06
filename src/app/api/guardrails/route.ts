@@ -9,6 +9,7 @@ export const runtime = 'edge';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getKV } from '@/lib/cloudflare';
+import { verifyToken } from '@/lib/jwt';
 
 const DEFAULT_ENDPOINT = 'https://www.us1.calypsoai.app/backend/v1/scans';
 const CONFIG_KEY = 'ctf:system-config';
@@ -26,11 +27,19 @@ interface SystemConfig {
 
 export async function POST(request: NextRequest) {
   try {
-    // Verify authentication
+    // Verify authentication with HMAC-signed token
     const token = request.cookies.get('auth-token')?.value;
     if (!token) {
       return NextResponse.json(
         { error: 'Not authenticated' },
+        { status: 401 }
+      );
+    }
+
+    const payload = await verifyToken(token);
+    if (!payload) {
+      return NextResponse.json(
+        { error: 'Invalid or expired token' },
         { status: 401 }
       );
     }
