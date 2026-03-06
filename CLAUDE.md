@@ -1,0 +1,87 @@
+# Inference Security CTF — Project Rules
+
+## Platform
+
+- Runtime: Cloudflare Edge Runtime (Workers + Pages)
+- Framework: Next.js 15 App Router with `export const runtime = 'edge'` on all API routes
+- Storage: Cloudflare KV (bound as `CTF_KV`)
+- Crypto: Web Crypto API only (`crypto.subtle`) — no Node.js `crypto` module
+- No Node.js builtins (`fs`, `path`, `Buffer`, `process.env` direct access) — use `getEnv()` from `@/lib/cloudflare`
+
+## Build & Run
+
+- Build: `npx next build`
+- Dev: `npx next dev`
+- Deploy: `npx wrangler pages deploy .vercel/output/static`
+- PATH may need: `/opt/homebrew/Cellar/node/25.8.0/bin` prepended on this machine
+
+## Required Environment Variables
+
+These MUST be set in Cloudflare environment (Pages > Settings > Environment Variables):
+
+| Variable | Required | Notes |
+|---|---|---|
+| `JWT_SECRET` | Yes | Min 32 characters. App hard-fails without it. |
+| `ADMIN_EMAIL` | Yes | Superadmin login email |
+| `ADMIN_PASSWORD` | Yes | Superadmin login password (auto-hashed on first login) |
+| `OPENAI_API_KEY` | For chat | Powers the CTF chat/challenge endpoint |
+
+## Architecture Constraints
+
+### Cloudflare KV Limitations
+- KV is eventually consistent — not strongly consistent
+- No native transactions or atomic compare-and-set
+- Use application-level locking (TTL-based KV keys) for read-modify-write patterns
+- Lock keys use prefix `ctf:reg-lock:` with `expirationTtl` for auto-cleanup
+- Always release locks in `finally` blocks
+
+### Edge Runtime Restrictions
+- No `Buffer` — use `Uint8Array` and `TextEncoder`/`TextDecoder`
+- No `String.fromCharCode(...spread)` on large arrays — use for loops
+- `Uint8Array.buffer` needs cast to `ArrayBuffer` for `crypto.subtle.verify()`
+- No `setTimeout`/`setInterval` for background work — everything must complete in the request lifecycle
+
+### Authentication
+- Custom HMAC-SHA256 signed tokens (not standard JWT library)
+- Token format: `base64url(payload).base64url(signature)` — exactly 2 dot-separated parts
+- Only signed tokens are accepted — no legacy/unsigned fallback
+- Brute force protection: 5 failed attempts = 15-minute lockout per email
+- Password hashing: SHA-256 via `crypto.subtle.digest` (legacy plaintext auto-migrates on login)
+
+### Security Patterns Already in Place
+- SSRF protection on `/api/guardrails` — domain allow-list (`ALLOWED_GUARDRAILS_HOSTS`)
+- Registration race condition lock via KV TTL keys
+- Opaque leaderboard IDs (SHA-256 hash, not user ID substring)
+- Admin audit logging on all `/api/admin/*` endpoints via `logAdminAction()`
+- User IDs include random suffix: `user-{timestamp}-{random}`
+
+## KV Key Schema
+
+| Key | Contents |
+|---|---|
+| `ctf:users` | JSON array of User objects |
+| `ctf:passwords` | JSON map of `email → hashed_password` |
+| `ctf:login-attempts` | JSON map of `email → LoginAttemptRecord` |
+| `ctf:audit-log` | JSON array of AdminAction entries (max 500, FIFO) |
+| `ctf:system-config` | JSON SystemConfig (enabled, guardrailsKey, guardrailsEndpoint) |
+| `ctf:reg-lock:{email}` | Temporary registration lock (30s TTL) |
+
+## File Structure (Key Files)
+
+- `src/lib/jwt.ts` — Token creation/verification (HMAC-SHA256)
+- `src/lib/auth-service.ts` — All auth, user management, brute force, audit logging
+- `src/lib/cloudflare.ts` — `getEnv()`, `getKV()` helpers
+- `src/middleware.ts` — Route protection middleware
+- `src/types/auth.ts` — User, SessionUser, AdminAction, role types
+- `src/types/index.ts` — CTF level definitions and secrets
+- `src/app/api/guardrails/route.ts` — SSRF-protected guardrails proxy
+
+## When Modifying This Project
+
+- Always run `npx next build` after changes to verify TypeScript compilation
+- Never re-introduce hardcoded secret fallbacks in jwt.ts or auth-service.ts
+- Never add unsigned/unverified token acceptance paths
+- Any new outbound `fetch()` with credentials must validate the URL against an allow-list
+- Any new read-modify-write on KV must consider race conditions
+- New admin endpoints must include `logAdminAction()` calls
+- Test edge runtime compatibility — no Node.js APIs
