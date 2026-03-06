@@ -9,7 +9,7 @@ export const runtime = 'edge';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getKV } from '@/lib/cloudflare';
-import { updateUserActivity } from '@/lib/auth-service';
+import { updateUserActivityThrottled } from '@/lib/auth-service';
 import { verifyToken } from '@/lib/jwt';
 
 const CONFIG_KEY = 'ctf:system-config';
@@ -55,10 +55,10 @@ export async function POST(request: NextRequest) {
     }
     const userId = payload.id;
 
-    // Update user activity timestamp
+    // Update user activity timestamp (throttled — only writes if >5 min since last update)
     if (userId) {
       const kv = getKV();
-      updateUserActivity(kv, userId).catch(console.error);
+      updateUserActivityThrottled(kv, userId).catch(console.error);
     }
 
     const body: ChatRequest = await request.json();

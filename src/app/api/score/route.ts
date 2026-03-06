@@ -8,7 +8,7 @@
 export const runtime = 'edge';
 
 import { NextRequest, NextResponse } from 'next/server';
-import { updateUserScore, updateUserActivity } from '@/lib/auth-service';
+import { updateUserScore } from '@/lib/auth-service';
 import { getKV } from '@/lib/cloudflare';
 import { verifyToken } from '@/lib/jwt';
 import { CTF_LEVELS } from '@/types';
@@ -72,8 +72,7 @@ export async function POST(request: NextRequest) {
     const kv = getKV();
     const result = await updateUserScore(kv, userId, validatedPoints, levelCompleted, timeSpent || 0);
 
-    // Update user activity timestamp
-    updateUserActivity(kv, userId).catch(console.error);
+    // Activity timestamp is already updated by updateUserScore() writing to ctf:users
 
     return NextResponse.json({
       success: result.success,

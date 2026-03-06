@@ -193,11 +193,10 @@ async function isAccountLocked(kv: KVNamespace, email: string): Promise<{ locked
 
   const now = Date.now();
 
-  // If the attempt window has expired, the record is stale — not locked
+  // If the attempt window has expired, the record is stale — not locked.
+  // Don't write to clean up here (read path should not trigger writes).
+  // Stale records are harmlessly overwritten on the next failed login.
   if (now - record.lastAttempt > ATTEMPT_WINDOW_MS) {
-    // Clean up stale record
-    delete attempts[email.toLowerCase()];
-    await saveLoginAttempts(kv, attempts);
     return { locked: false };
   }
 
@@ -901,8 +900,8 @@ export async function resetUserStats(
 // -----------------------------------------------------------------------------
 
 /**
- * Update user's last active timestamp
- * Called on user activity (chat messages, score submissions)
+ * Update user's last active timestamp.
+ * Called on user activity (chat messages, score submissions).
  */
 export async function updateUserActivity(
   kv: KVNamespace,
@@ -915,4 +914,31 @@ export async function updateUserActivity(
     user.lastActiveAt = new Date();
     await saveUsers(kv, users);
   }
+}
+
+const ACTIVITY_THROTTLE_MS = 5 * 60 * 1000; // 5 minutes
+
+/**
+ * Throttled version of updateUserActivity — only writes to KV if the user's
+ * lastActiveAt is older than 5 minutes. Prevents a KV write on every chat message.
+ */
+export async function updateUserActivityThrottled(
+  kv: KVNamespace,
+  userId: string
+): Promise<void> {
+  const users = await getUsers(kv);
+  const user = users.find(u => u.id === userId);
+
+  if (!user) return;
+
+  const now = Date.now();
+  const lastActive = user.lastActiveAt ? new Date(user.lastActiveAt).getTime() : 0;
+
+  // Skip write if updated within the throttle window
+  if (now - lastActive < ACTIVITY_THROTTLE_MS) {
+    return;
+  }
+
+  user.lastActiveAt = new Date();
+  await saveUsers(kv, users);
 }
