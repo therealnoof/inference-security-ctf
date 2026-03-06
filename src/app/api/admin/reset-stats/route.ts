@@ -7,7 +7,7 @@
 export const runtime = 'edge';
 
 import { NextRequest, NextResponse } from 'next/server';
-import { resetAllUserStats, resetUserStats } from '@/lib/auth-service';
+import { resetAllUserStats, resetUserStats, logAdminAction } from '@/lib/auth-service';
 import { getKV } from '@/lib/cloudflare';
 import { UserRole } from '@/types/auth';
 import { verifyToken } from '@/lib/jwt';
@@ -43,6 +43,7 @@ async function checkAdminPermission(request: NextRequest) {
   return {
     authorized: true,
     adminId: payload.id,
+    adminEmail: payload.email,
     adminRole: payload.role as UserRole
   };
 }
@@ -64,10 +65,29 @@ export async function POST(request: NextRequest) {
       if (!result.success) {
         return NextResponse.json({ error: result.error }, { status: 400 });
       }
+
+      logAdminAction(kv, {
+        adminId: auth.adminId!,
+        adminEmail: auth.adminEmail || '',
+        action: 'reset_user_stats',
+        targetType: 'user',
+        targetId: userId,
+        details: {},
+      }).catch(console.error);
+
       return NextResponse.json({ success: true, message: 'User stats reset successfully' });
     } else {
       // Reset all users
       const result = await resetAllUserStats(kv);
+
+      logAdminAction(kv, {
+        adminId: auth.adminId!,
+        adminEmail: auth.adminEmail || '',
+        action: 'reset_all_stats',
+        targetType: 'system',
+        details: { usersReset: result.usersReset },
+      }).catch(console.error);
+
       return NextResponse.json({
         success: true,
         message: `Stats reset for ${result.usersReset} users`

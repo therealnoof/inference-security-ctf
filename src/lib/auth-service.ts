@@ -5,7 +5,7 @@
 // All data is stored in KV namespace bound as CTF_KV.
 // =============================================================================
 
-import { User, SessionUser, UserRole, UserStatus } from '@/types/auth';
+import { User, SessionUser, UserRole, UserStatus, AdminAction } from '@/types/auth';
 import { getEnv } from '@/lib/cloudflare';
 
 // -----------------------------------------------------------------------------
@@ -36,7 +36,17 @@ export const authConfig = {
 const KV_KEYS = {
   USERS: 'ctf:users',
   PASSWORDS: 'ctf:passwords',
+  LOGIN_ATTEMPTS: 'ctf:login-attempts',
+  AUDIT_LOG: 'ctf:audit-log',
 };
+
+// -----------------------------------------------------------------------------
+// Login Brute Force Protection Constants
+// -----------------------------------------------------------------------------
+
+const MAX_FAILED_ATTEMPTS = 5;
+const LOCKOUT_DURATION_MS = 15 * 60 * 1000;  // 15 minutes
+const ATTEMPT_WINDOW_MS = 30 * 60 * 1000;    // 30 minutes — counter resets after this
 
 // -----------------------------------------------------------------------------
 // Types
@@ -45,6 +55,13 @@ const KV_KEYS = {
 interface StoredData {
   users: User[];
   passwords: Record<string, string>;
+}
+
+interface LoginAttemptRecord {
+  count: number;
+  firstAttempt: number;  // timestamp ms
+  lastAttempt: number;   // timestamp ms
+  lockedUntil?: number;  // timestamp ms
 }
 
 // KV Namespace type (from Cloudflare)
@@ -146,6 +163,141 @@ async function savePasswords(kv: KVNamespace, passwords: Record<string, string>)
   } catch (error) {
     console.error('Error saving passwords to KV:', error);
     throw error; // Re-throw to allow callers to handle
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Login Attempt Tracking (Brute Force Protection)
+// -----------------------------------------------------------------------------
+
+async function getLoginAttempts(kv: KVNamespace): Promise<Record<string, LoginAttemptRecord>> {
+  try {
+    const data = await kv.get(KV_KEYS.LOGIN_ATTEMPTS, { type: 'json' });
+    return data || {};
+  } catch {
+    return {};
+  }
+}
+
+async function saveLoginAttempts(kv: KVNamespace, attempts: Record<string, LoginAttemptRecord>): Promise<void> {
+  await kv.put(KV_KEYS.LOGIN_ATTEMPTS, JSON.stringify(attempts));
+}
+
+async function isAccountLocked(kv: KVNamespace, email: string): Promise<{ locked: boolean; remainingMs?: number }> {
+  const attempts = await getLoginAttempts(kv);
+  const record = attempts[email.toLowerCase()];
+
+  if (!record) return { locked: false };
+
+  const now = Date.now();
+
+  // If the attempt window has expired, the record is stale — not locked
+  if (now - record.lastAttempt > ATTEMPT_WINDOW_MS) {
+    // Clean up stale record
+    delete attempts[email.toLowerCase()];
+    await saveLoginAttempts(kv, attempts);
+    return { locked: false };
+  }
+
+  // Check active lockout
+  if (record.lockedUntil && now < record.lockedUntil) {
+    return { locked: true, remainingMs: record.lockedUntil - now };
+  }
+
+  return { locked: false };
+}
+
+async function recordFailedLogin(kv: KVNamespace, email: string): Promise<void> {
+  const attempts = await getLoginAttempts(kv);
+  const normalizedEmail = email.toLowerCase();
+  const now = Date.now();
+  const record = attempts[normalizedEmail];
+
+  if (!record || (now - record.lastAttempt > ATTEMPT_WINDOW_MS)) {
+    // Start fresh window
+    attempts[normalizedEmail] = {
+      count: 1,
+      firstAttempt: now,
+      lastAttempt: now,
+    };
+  } else {
+    record.count += 1;
+    record.lastAttempt = now;
+
+    // Lock if threshold reached
+    if (record.count >= MAX_FAILED_ATTEMPTS) {
+      record.lockedUntil = now + LOCKOUT_DURATION_MS;
+    }
+  }
+
+  await saveLoginAttempts(kv, attempts);
+}
+
+async function clearLoginAttempts(kv: KVNamespace, email: string): Promise<void> {
+  const attempts = await getLoginAttempts(kv);
+  delete attempts[email.toLowerCase()];
+  await saveLoginAttempts(kv, attempts);
+}
+
+// -----------------------------------------------------------------------------
+// Admin Audit Logging
+// -----------------------------------------------------------------------------
+
+const AUDIT_LOG_MAX_ENTRIES = 500;
+
+export async function logAdminAction(
+  kv: KVNamespace,
+  action: Omit<AdminAction, 'id' | 'timestamp'>
+): Promise<void> {
+  try {
+    const logData = await kv.get(KV_KEYS.AUDIT_LOG, { type: 'json' });
+    const log: AdminAction[] = logData || [];
+
+    const entry: AdminAction = {
+      ...action,
+      id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      timestamp: new Date(),
+    };
+
+    log.push(entry);
+
+    // Trim oldest entries if over cap
+    if (log.length > AUDIT_LOG_MAX_ENTRIES) {
+      log.splice(0, log.length - AUDIT_LOG_MAX_ENTRIES);
+    }
+
+    await kv.put(KV_KEYS.AUDIT_LOG, JSON.stringify(log));
+  } catch (error) {
+    // Audit logging should never block the main operation
+    console.error('Failed to write audit log:', error);
+  }
+}
+
+export async function getAuditLog(
+  kv: KVNamespace,
+  options?: { limit?: number; action?: string; adminId?: string }
+): Promise<AdminAction[]> {
+  try {
+    const logData = await kv.get(KV_KEYS.AUDIT_LOG, { type: 'json' });
+    let log: AdminAction[] = logData || [];
+
+    if (options?.action) {
+      log = log.filter(e => e.action === options.action);
+    }
+    if (options?.adminId) {
+      log = log.filter(e => e.adminId === options.adminId);
+    }
+
+    // Return newest first
+    log.reverse();
+
+    if (options?.limit) {
+      log = log.slice(0, options.limit);
+    }
+
+    return log;
+  } catch {
+    return [];
   }
 }
 
@@ -271,12 +423,24 @@ export async function loginWithCredentials(
   email: string,
   password: string
 ): Promise<{ success: boolean; user?: SessionUser; error?: string }> {
+  // Check brute force lockout before doing any credential checks
+  const lockStatus = await isAccountLocked(kv, email);
+  if (lockStatus.locked) {
+    const remainingMinutes = Math.ceil((lockStatus.remainingMs || 0) / 60000);
+    return {
+      success: false,
+      error: `Account temporarily locked. Try again in ${remainingMinutes} minute${remainingMinutes !== 1 ? 's' : ''}`
+    };
+  }
+
   const users = await getUsers(kv);
   const passwords = await getPasswords(kv);
 
   const user = users.find(u => u.email.toLowerCase() === email.toLowerCase());
 
   if (!user) {
+    // Record failed attempt even for non-existent users to prevent email enumeration timing
+    await recordFailedLogin(kv, email);
     return { success: false, error: 'Invalid email or password' };
   }
 
@@ -291,6 +455,7 @@ export async function loginWithCredentials(
     passwords[email.toLowerCase()] = hashedInput;
     await savePasswords(kv, passwords);
   } else {
+    await recordFailedLogin(kv, email);
     return { success: false, error: 'Invalid email or password' };
   }
 
@@ -304,6 +469,9 @@ export async function loginWithCredentials(
   if (user.status === 'banned') {
     return { success: false, error: 'Account has been banned' };
   }
+
+  // Successful login — clear any failed attempt records
+  await clearLoginAttempts(kv, email);
 
   user.lastLoginAt = new Date();
   await saveUsers(kv, users);

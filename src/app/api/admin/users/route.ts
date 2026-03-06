@@ -14,7 +14,8 @@ import {
   unsuspendUser,
   banUser,
   deleteUser,
-  changeUserRole
+  changeUserRole,
+  logAdminAction
 } from "@/lib/auth-service";
 import { getKV } from "@/lib/cloudflare";
 import { hasPermission, UserRole, UserStatus } from "@/types/auth";
@@ -51,6 +52,7 @@ async function checkAdminPermission(request: NextRequest, requiredPermission: st
   return {
     authorized: true,
     userId: payload.id,
+    userEmail: payload.email,
     userRole: payload.role as UserRole
   };
 }
@@ -140,6 +142,16 @@ export async function POST(request: NextRequest) {
 
         results.push({ userId, ...result });
       }
+
+      // Audit log the bulk action
+      logAdminAction(kv, {
+        adminId: auth.userId!,
+        adminEmail: auth.userEmail || '',
+        action: `bulk_${action}`,
+        targetType: 'user',
+        targetId: userIds.join(','),
+        details: { userIds, action, reason, newRole, results },
+      }).catch(console.error);
 
       return NextResponse.json({ results });
     }

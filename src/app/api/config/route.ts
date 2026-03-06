@@ -9,6 +9,7 @@ export const runtime = 'edge';
 import { NextRequest, NextResponse } from "next/server";
 import { getKV } from "@/lib/cloudflare";
 import { verifyToken } from "@/lib/jwt";
+import { logAdminAction } from "@/lib/auth-service";
 
 const CONFIG_KEY = 'ctf:system-config';
 
@@ -108,6 +109,23 @@ export async function POST(request: NextRequest) {
     };
 
     await kv.put(CONFIG_KEY, JSON.stringify(config));
+
+    // Audit log the config change (don't log actual key values)
+    logAdminAction(kv, {
+      adminId: postPayload!.id,
+      adminEmail: postPayload!.email,
+      action: 'update_system_config',
+      targetType: 'system',
+      details: {
+        enabled: config.enabled,
+        defaultProvider: config.defaultProvider,
+        defaultModel: config.defaultModel,
+        hasAnthropicKey: !!config.anthropicKey,
+        hasGeminiKey: !!config.geminiKey,
+        hasXaiKey: !!config.xaiKey,
+        hasGuardrailsKey: !!config.guardrailsKey,
+      },
+    }).catch(console.error);
 
     return NextResponse.json({ success: true });
   } catch (error) {

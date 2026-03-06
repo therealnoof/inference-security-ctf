@@ -17,7 +17,8 @@ import {
   unsuspendUser,
   banUser,
   deleteUser,
-  changeUserRole
+  changeUserRole,
+  logAdminAction
 } from "@/lib/auth-service";
 import { getKV } from "@/lib/cloudflare";
 import { hasPermission, canManageRole, UserRole } from "@/types/auth";
@@ -54,6 +55,7 @@ async function checkAdminPermission(request: NextRequest, requiredPermission: st
   return {
     authorized: true,
     adminId: payload.id,
+    adminEmail: payload.email,
     adminRole: payload.role as UserRole
   };
 }
@@ -174,6 +176,16 @@ export async function PATCH(
       );
     }
 
+    // Audit log the action
+    logAdminAction(kv, {
+      adminId: auth.adminId!,
+      adminEmail: auth.adminEmail || '',
+      action: `${action}_user`,
+      targetType: 'user',
+      targetId: userId,
+      details: { action, reason, newRole, displayName, email, targetEmail: targetUser.email },
+    }).catch(console.error);
+
     return NextResponse.json({
       success: true,
       ...('user' in result && result.user ? { user: result.user } : {})
@@ -224,6 +236,16 @@ export async function DELETE(
         { status: 400 }
       );
     }
+
+    // Audit log the deletion
+    logAdminAction(kv, {
+      adminId: auth.adminId!,
+      adminEmail: auth.adminEmail || '',
+      action: 'delete_user',
+      targetType: 'user',
+      targetId: userId,
+      details: { targetEmail: targetUser.email, targetDisplayName: targetUser.displayName },
+    }).catch(console.error);
 
     return NextResponse.json({ success: true });
   } catch (error) {
