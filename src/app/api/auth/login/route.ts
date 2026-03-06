@@ -7,18 +7,7 @@ export const runtime = 'edge';
 import { NextRequest, NextResponse } from "next/server";
 import { loginWithCredentials } from "@/lib/auth-service";
 import { getKV } from "@/lib/cloudflare";
-
-function createToken(user: any): string {
-  const payload = {
-    id: user.id,
-    email: user.email,
-    name: user.displayName,
-    role: user.role,
-    status: user.status,
-    exp: Date.now() + (7 * 24 * 60 * 60 * 1000), // 7 days
-  };
-  return btoa(JSON.stringify(payload));
-}
+import { createToken } from "@/lib/jwt";
 
 export async function POST(request: NextRequest) {
   try {
@@ -42,7 +31,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const token = createToken(result.user);
+    const token = await createToken(result.user);
 
     const response = NextResponse.json({
       success: true,

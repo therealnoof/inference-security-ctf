@@ -150,6 +150,18 @@ async function savePasswords(kv: KVNamespace, passwords: Record<string, string>)
 }
 
 // -----------------------------------------------------------------------------
+// Password Hashing (SHA-256 via Web Crypto API)
+// -----------------------------------------------------------------------------
+
+async function hashPassword(password: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const data = encoder.encode(password);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// -----------------------------------------------------------------------------
 // Helper Functions
 // -----------------------------------------------------------------------------
 
@@ -231,7 +243,7 @@ export async function registerUser(
   }
 
   try {
-    passwords[normalizedEmail] = password;
+    passwords[normalizedEmail] = await hashPassword(password);
     await savePasswords(kv, passwords);
   } catch (error) {
     // Password save failed - roll back user to avoid orphaned user record
@@ -269,7 +281,16 @@ export async function loginWithCredentials(
   }
 
   const storedPassword = passwords[email.toLowerCase()];
-  if (storedPassword !== password) {
+  const hashedInput = await hashPassword(password);
+
+  if (storedPassword === hashedInput) {
+    // Password is already hashed — match
+  } else if (storedPassword === password) {
+    // Legacy plaintext match — auto-migrate to hashed password
+    console.warn(`Auto-migrating plaintext password for ${email.toLowerCase()} to SHA-256 hash`);
+    passwords[email.toLowerCase()] = hashedInput;
+    await savePasswords(kv, passwords);
+  } else {
     return { success: false, error: 'Invalid email or password' };
   }
 
@@ -311,9 +332,11 @@ export async function changePassword(
     return { success: false, error: 'User not found' };
   }
 
-  // Verify current password
+  // Verify current password (support both hashed and legacy plaintext)
   const storedPassword = passwords[user.email.toLowerCase()];
-  if (storedPassword !== currentPassword) {
+  const hashedCurrentInput = await hashPassword(currentPassword);
+
+  if (storedPassword !== hashedCurrentInput && storedPassword !== currentPassword) {
     return { success: false, error: 'Current password is incorrect' };
   }
 
@@ -326,8 +349,8 @@ export async function changePassword(
     return { success: false, error: 'New password must be different from current password' };
   }
 
-  // Update password
-  passwords[user.email.toLowerCase()] = newPassword;
+  // Update password (always store hashed)
+  passwords[user.email.toLowerCase()] = await hashPassword(newPassword);
   await savePasswords(kv, passwords);
 
   return { success: true };
@@ -567,14 +590,20 @@ export async function updateUserScore(
   pointsEarned: number,
   levelCompleted: number,
   timeSpent: number
-): Promise<{ success: boolean; alreadyCompleted?: boolean }> {
+): Promise<{ success: boolean; alreadyCompleted?: boolean; error?: string }> {
   const users = await getUsers(kv);
   const user = users.find(u => u.id === userId);
-  if (!user) return { success: false };
+  if (!user) return { success: false, error: 'User not found' };
 
   // Initialize completedLevelIds if it doesn't exist
   if (!user.completedLevelIds) {
     user.completedLevelIds = [];
+  }
+
+  // Validate level progression: level 1 is always allowed,
+  // all other levels require the previous level to be completed
+  if (levelCompleted > 1 && !user.completedLevelIds.includes(levelCompleted - 1)) {
+    return { success: false, error: 'Previous level not completed' };
   }
 
   // Check if level was already completed - no duplicate points

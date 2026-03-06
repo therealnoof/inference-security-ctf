@@ -10,8 +10,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { resetAllUserStats, resetUserStats } from '@/lib/auth-service';
 import { getKV } from '@/lib/cloudflare';
 import { UserRole } from '@/types/auth';
+import { verifyToken } from '@/lib/jwt';
 
-// Check admin permission using cookie-based auth
+// Check admin permission using cookie-based auth with HMAC-signed tokens
 async function checkAdminPermission(request: NextRequest) {
   const token = request.cookies.get('auth-token')?.value;
 
@@ -22,35 +23,28 @@ async function checkAdminPermission(request: NextRequest) {
     };
   }
 
-  try {
-    const payload = JSON.parse(atob(token));
+  const payload = await verifyToken(token);
 
-    if (payload.exp < Date.now()) {
-      return {
-        authorized: false,
-        error: NextResponse.json({ error: 'Token expired' }, { status: 401 })
-      };
-    }
-
-    // Only superadmins can reset stats
-    if (payload.role !== 'superadmin') {
-      return {
-        authorized: false,
-        error: NextResponse.json({ error: 'Forbidden - Superadmin access required' }, { status: 403 })
-      };
-    }
-
-    return {
-      authorized: true,
-      adminId: payload.id,
-      adminRole: payload.role as UserRole
-    };
-  } catch {
+  if (!payload) {
     return {
       authorized: false,
-      error: NextResponse.json({ error: 'Invalid token' }, { status: 401 })
+      error: NextResponse.json({ error: 'Invalid or expired token' }, { status: 401 })
     };
   }
+
+  // Only superadmins can reset stats
+  if (payload.role !== 'superadmin') {
+    return {
+      authorized: false,
+      error: NextResponse.json({ error: 'Forbidden - Superadmin access required' }, { status: 403 })
+    };
+  }
+
+  return {
+    authorized: true,
+    adminId: payload.id,
+    adminRole: payload.role as UserRole
+  };
 }
 
 // POST /api/admin/reset-stats

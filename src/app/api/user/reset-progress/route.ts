@@ -9,6 +9,7 @@ export const runtime = 'edge';
 import { NextRequest, NextResponse } from 'next/server';
 import { resetUserStats } from '@/lib/auth-service';
 import { getKV } from '@/lib/cloudflare';
+import { verifyToken } from '@/lib/jwt';
 
 export async function POST(request: NextRequest) {
   try {
@@ -21,23 +22,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Verify token and get user ID
-    let userId: string;
-    try {
-      const payload = JSON.parse(atob(token));
-      if (payload.exp < Date.now()) {
-        return NextResponse.json(
-          { error: 'Token expired' },
-          { status: 401 }
-        );
-      }
-      userId = payload.id;
-    } catch {
+    // Verify token with HMAC signature
+    const payload = await verifyToken(token);
+    if (!payload) {
       return NextResponse.json(
-        { error: 'Invalid token' },
+        { error: 'Invalid or expired token' },
         { status: 401 }
       );
     }
+    const userId = payload.id;
 
     // Reset the user's own stats
     const kv = getKV();

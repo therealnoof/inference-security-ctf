@@ -10,6 +10,7 @@ export const runtime = 'edge';
 import { NextRequest, NextResponse } from 'next/server';
 import { getKV } from '@/lib/cloudflare';
 import { updateUserActivity } from '@/lib/auth-service';
+import { verifyToken } from '@/lib/jwt';
 
 const CONFIG_KEY = 'ctf:system-config';
 
@@ -44,23 +45,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Verify token is valid and extract userId
-    let userId: string | undefined;
-    try {
-      const payload = JSON.parse(atob(token));
-      if (payload.exp < Date.now()) {
-        return NextResponse.json(
-          { error: 'Token expired' },
-          { status: 401 }
-        );
-      }
-      userId = payload.id;
-    } catch {
+    // Verify token with HMAC signature
+    const payload = await verifyToken(token);
+    if (!payload) {
       return NextResponse.json(
-        { error: 'Invalid token' },
+        { error: 'Invalid or expired token' },
         { status: 401 }
       );
     }
+    const userId = payload.id;
 
     // Update user activity timestamp
     if (userId) {

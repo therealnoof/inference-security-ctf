@@ -8,6 +8,7 @@ export const runtime = 'edge';
 
 import { NextRequest, NextResponse } from "next/server";
 import { getKV } from "@/lib/cloudflare";
+import { verifyToken } from "@/lib/jwt";
 
 const CONFIG_KEY = 'ctf:system-config';
 
@@ -43,10 +44,10 @@ export async function GET(request: NextRequest) {
     let isAdmin = false;
 
     if (token) {
-      try {
-        const payload = JSON.parse(atob(token));
+      const payload = await verifyToken(token);
+      if (payload) {
         isAdmin = payload.role === 'admin' || payload.role === 'superadmin';
-      } catch {}
+      }
     }
 
     if (isAdmin) {
@@ -83,10 +84,10 @@ export async function POST(request: NextRequest) {
     }
 
     let isAdmin = false;
-    try {
-      const payload = JSON.parse(atob(token));
-      isAdmin = payload.role === 'admin' || payload.role === 'superadmin';
-    } catch {}
+    const postPayload = await verifyToken(token);
+    if (postPayload) {
+      isAdmin = postPayload.role === 'admin' || postPayload.role === 'superadmin';
+    }
 
     if (!isAdmin) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });

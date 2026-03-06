@@ -10,6 +10,7 @@ export const runtime = 'edge';
 import { NextRequest, NextResponse } from "next/server";
 import { loginWithCredentials, registerUser } from "@/lib/auth-service";
 import { getKV, getEnv } from "@/lib/cloudflare";
+import { createToken, verifyToken } from "@/lib/jwt";
 
 // -----------------------------------------------------------------------------
 // Configuration (read at request time for Cloudflare Edge compatibility)
@@ -23,34 +24,6 @@ function getConfig() {
     NEXTAUTH_URL: getEnv('NEXTAUTH_URL') || 'http://localhost:3000',
     AUTH_PROVIDER: getEnv('NEXT_PUBLIC_AUTH_PROVIDER') || 'basic',
   };
-}
-
-// -----------------------------------------------------------------------------
-// Token Utilities
-// -----------------------------------------------------------------------------
-
-function createToken(user: any): string {
-  const payload = {
-    id: user.id,
-    email: user.email,
-    name: user.displayName || user.name,
-    role: user.role || 'player',
-    status: user.status || 'active',
-    exp: Date.now() + (7 * 24 * 60 * 60 * 1000), // 7 days
-  };
-  return btoa(JSON.stringify(payload));
-}
-
-function verifyToken(token: string): any | null {
-  try {
-    const payload = JSON.parse(atob(token));
-    if (payload.exp < Date.now()) {
-      return null;
-    }
-    return payload;
-  } catch {
-    return null;
-  }
 }
 
 // -----------------------------------------------------------------------------
@@ -169,8 +142,8 @@ export async function GET(request: NextRequest) {
         return NextResponse.redirect(new URL('/login?error=Failed to create user', request.url));
       }
 
-      // Create session token
-      const token = createToken({
+      // Create session token (HMAC-signed)
+      const token = await createToken({
         id: user.id,
         email: user.email,
         displayName: user.displayName || userInfo.name,
@@ -227,7 +200,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ user: null });
     }
 
-    const user = verifyToken(token);
+    const user = await verifyToken(token);
     if (!user) {
       return NextResponse.json({ user: null });
     }
@@ -337,7 +310,7 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const token = createToken(result.user);
+      const token = await createToken(result.user);
 
       if (contentType.includes('application/json')) {
         const response = NextResponse.json({ success: true, user: result.user });

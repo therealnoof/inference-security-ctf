@@ -18,8 +18,9 @@ import {
 } from "@/lib/auth-service";
 import { getKV } from "@/lib/cloudflare";
 import { hasPermission, UserRole, UserStatus } from "@/types/auth";
+import { verifyToken } from "@/lib/jwt";
 
-// Check admin permission using cookie-based auth
+// Check admin permission using cookie-based auth with HMAC-signed tokens
 async function checkAdminPermission(request: NextRequest, requiredPermission: string) {
   const token = request.cookies.get('auth-token')?.value;
 
@@ -30,36 +31,28 @@ async function checkAdminPermission(request: NextRequest, requiredPermission: st
     };
   }
 
-  try {
-    const payload = JSON.parse(atob(token));
+  const payload = await verifyToken(token);
 
-    // Check if token is expired
-    if (payload.exp < Date.now()) {
-      return {
-        authorized: false,
-        error: NextResponse.json({ error: "Token expired" }, { status: 401 })
-      };
-    }
-
-    // Check if user is admin or superadmin
-    if (payload.role !== 'admin' && payload.role !== 'superadmin') {
-      return {
-        authorized: false,
-        error: NextResponse.json({ error: "Forbidden - Admin access required" }, { status: 403 })
-      };
-    }
-
-    return {
-      authorized: true,
-      userId: payload.id,
-      userRole: payload.role as UserRole
-    };
-  } catch {
+  if (!payload) {
     return {
       authorized: false,
-      error: NextResponse.json({ error: "Invalid token" }, { status: 401 })
+      error: NextResponse.json({ error: "Invalid or expired token" }, { status: 401 })
     };
   }
+
+  // Check if user is admin or superadmin
+  if (payload.role !== 'admin' && payload.role !== 'superadmin') {
+    return {
+      authorized: false,
+      error: NextResponse.json({ error: "Forbidden - Admin access required" }, { status: 403 })
+    };
+  }
+
+  return {
+    authorized: true,
+    userId: payload.id,
+    userRole: payload.role as UserRole
+  };
 }
 
 // -----------------------------------------------------------------------------

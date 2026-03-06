@@ -1,32 +1,20 @@
 // =============================================================================
 // Middleware - Route Protection (Edge Compatible)
 // =============================================================================
-// Protects routes that require authentication using simple JWT tokens.
+// Protects routes that require authentication using HMAC-signed JWT tokens.
 // Redirects unauthenticated users to the login page.
 // =============================================================================
 
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { verifyToken } from "@/lib/jwt";
 
-// Simple token verification (must match auth route)
-function verifyToken(token: string): any | null {
-  try {
-    const payload = JSON.parse(atob(token));
-    if (payload.exp < Date.now()) {
-      return null; // Expired
-    }
-    return payload;
-  } catch {
-    return null;
-  }
-}
-
-export default function middleware(req: NextRequest) {
+export default async function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;
 
   // Get auth token from cookie
   const token = req.cookies.get('auth-token')?.value;
-  const user = token ? verifyToken(token) : null;
+  const user = token ? await verifyToken(token) : null;
 
   // If not authenticated, redirect to login
   if (!user) {
@@ -61,7 +49,7 @@ export const config = {
     "/api/admin/:path*",
     // Don't protect these routes:
     // - /login
-    // - /register  
+    // - /register
     // - /api/auth (NextAuth routes)
     // - /api/leaderboard (public)
     // - /_next (Next.js internals)

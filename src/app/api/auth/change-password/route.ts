@@ -10,6 +10,7 @@ export const runtime = 'edge';
 import { NextRequest, NextResponse } from 'next/server';
 import { changePassword } from '@/lib/auth-service';
 import { getRequestContext } from '@cloudflare/next-on-pages';
+import { verifyToken } from '@/lib/jwt';
 
 // KV Namespace type
 interface KVNamespace {
@@ -27,18 +28,6 @@ function getKV(): KVNamespace {
   }
 }
 
-function verifyToken(token: string): any | null {
-  try {
-    const payload = JSON.parse(atob(token));
-    if (payload.exp < Date.now()) {
-      return null;
-    }
-    return payload;
-  } catch {
-    return null;
-  }
-}
-
 export async function POST(request: NextRequest) {
   try {
     // Verify authentication
@@ -50,7 +39,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const user = verifyToken(token);
+    const user = await verifyToken(token);
     if (!user) {
       return NextResponse.json(
         { error: 'Invalid or expired token' },
