@@ -14,6 +14,61 @@ import { verifyToken } from '@/lib/jwt';
 const DEFAULT_ENDPOINT = 'https://www.us1.calypsoai.app/backend/v1/scans';
 const CONFIG_KEY = 'ctf:system-config';
 
+// ---------------------------------------------------------------------------
+// SSRF Protection — Allowed Guardrails Endpoint Domains
+// ---------------------------------------------------------------------------
+// Only these hostnames are permitted as guardrails proxy targets.
+// The admin-configured endpoint from KV is also validated against this list.
+const ALLOWED_GUARDRAILS_HOSTS = new Set([
+  'www.us1.calypsoai.app',
+  'us1.calypsoai.app',
+  'api.calypsoai.app',
+  'www.eu1.calypsoai.app',
+  'eu1.calypsoai.app',
+]);
+
+/**
+ * Validates that a guardrails endpoint URL is safe to fetch.
+ * - Must be HTTPS
+ * - Hostname must be on the allow-list
+ * - Rejects private/internal IPs even if they somehow resolve
+ */
+function validateGuardrailsEndpoint(endpoint: string): { valid: boolean; error?: string } {
+  let parsed: URL;
+  try {
+    parsed = new URL(endpoint);
+  } catch {
+    return { valid: false, error: 'Invalid endpoint URL format' };
+  }
+
+  // Must be HTTPS
+  if (parsed.protocol !== 'https:') {
+    return { valid: false, error: 'Guardrails endpoint must use HTTPS' };
+  }
+
+  // No credentials in URL
+  if (parsed.username || parsed.password) {
+    return { valid: false, error: 'Endpoint URL must not contain credentials' };
+  }
+
+  // Hostname must be on the allow-list
+  const hostname = parsed.hostname.toLowerCase();
+  if (!ALLOWED_GUARDRAILS_HOSTS.has(hostname)) {
+    return {
+      valid: false,
+      error: `Hostname "${hostname}" is not in the allowed guardrails hosts list`
+    };
+  }
+
+  // Reject obvious IP-based hostnames (defence-in-depth even though allow-list should catch these)
+  const ipV4Pattern = /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/;
+  if (ipV4Pattern.test(hostname) || hostname === '[::1]' || hostname.startsWith('[')) {
+    return { valid: false, error: 'IP-based endpoints are not allowed' };
+  }
+
+  return { valid: true };
+}
+
 interface GuardrailsRequest {
   input: string;
   apiKey?: string;  // Optional - will use system key if not provided
@@ -23,6 +78,7 @@ interface GuardrailsRequest {
 interface SystemConfig {
   enabled: boolean;
   guardrailsKey?: string;
+  guardrailsEndpoint?: string;
 }
 
 export async function POST(request: NextRequest) {
@@ -75,9 +131,33 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const guardrailsEndpoint = endpoint || DEFAULT_ENDPOINT;
+    // Determine endpoint: prefer admin-configured, then user-supplied, then default
+    let guardrailsEndpoint = DEFAULT_ENDPOINT;
 
-    // Call CalypsoAI API
+    // Check for admin-configured endpoint in system config
+    if (!endpoint) {
+      const kv2 = getKV();
+      const cfgStr = await kv2.get(CONFIG_KEY);
+      if (cfgStr) {
+        const cfg: SystemConfig = JSON.parse(cfgStr);
+        if (cfg.guardrailsEndpoint) {
+          guardrailsEndpoint = cfg.guardrailsEndpoint;
+        }
+      }
+    } else {
+      guardrailsEndpoint = endpoint;
+    }
+
+    // SSRF protection: validate the endpoint URL against the allow-list
+    const validation = validateGuardrailsEndpoint(guardrailsEndpoint);
+    if (!validation.valid) {
+      return NextResponse.json(
+        { error: validation.error },
+        { status: 400 }
+      );
+    }
+
+    // Call CalypsoAI API (validated endpoint only)
     const response = await fetch(guardrailsEndpoint, {
       method: 'POST',
       headers: {

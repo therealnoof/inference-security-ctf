@@ -38,11 +38,33 @@ function base64UrlDecode(str: string): Uint8Array {
 }
 
 // -----------------------------------------------------------------------------
+// Minimum Secret Length (256 bits / 32 chars for HMAC-SHA256)
+// -----------------------------------------------------------------------------
+
+const MIN_SECRET_LENGTH = 32;
+
+// -----------------------------------------------------------------------------
 // HMAC Key Derivation
 // -----------------------------------------------------------------------------
 
 async function getSigningKey(): Promise<CryptoKey> {
-  const secret = getEnv('JWT_SECRET') || 'your-secret-key-change-in-production';
+  const secret = getEnv('JWT_SECRET');
+
+  if (!secret) {
+    throw new Error(
+      'CRITICAL: JWT_SECRET environment variable is not set. ' +
+      'The application cannot start without a signing secret. ' +
+      'Set JWT_SECRET to a random string of at least 32 characters.'
+    );
+  }
+
+  if (secret.length < MIN_SECRET_LENGTH) {
+    throw new Error(
+      `CRITICAL: JWT_SECRET is too short (${secret.length} chars). ` +
+      `Minimum length is ${MIN_SECRET_LENGTH} characters for HMAC-SHA256 security.`
+    );
+  }
+
   const encoder = new TextEncoder();
   const keyData = encoder.encode(secret);
 
@@ -113,22 +135,8 @@ export async function verifyToken(token: string): Promise<TokenPayload | null> {
   try {
     const parts = token.split('.');
 
-    // Support legacy unsigned tokens during migration (base64-only, no dot separator)
-    // These will be phased out as users re-login and get new signed tokens
-    if (parts.length === 1) {
-      try {
-        const payload = JSON.parse(atob(token));
-        if (payload.exp < Date.now()) {
-          return null;
-        }
-        // Return the payload but log a warning
-        console.warn('Legacy unsigned token used — user should re-login for signed token');
-        return payload as TokenPayload;
-      } catch {
-        return null;
-      }
-    }
-
+    // Only accept signed tokens (payload.signature format)
+    // Legacy unsigned tokens are no longer supported — users must re-login
     if (parts.length !== 2) {
       return null;
     }

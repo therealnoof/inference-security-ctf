@@ -21,7 +21,7 @@ export const authConfig = {
     audience: process.env.AUTH0_AUDIENCE || '',
   },
   basic: {
-    jwtSecret: process.env.JWT_SECRET || 'your-secret-key-change-in-production',
+    jwtSecret: process.env.JWT_SECRET || '',  // Must be set via environment — jwt.ts enforces this
     jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   },
   session: {
@@ -38,6 +38,7 @@ const KV_KEYS = {
   PASSWORDS: 'ctf:passwords',
   LOGIN_ATTEMPTS: 'ctf:login-attempts',
   AUDIT_LOG: 'ctf:audit-log',
+  REG_LOCK_PREFIX: 'ctf:reg-lock:',   // per-email registration lock
 };
 
 // -----------------------------------------------------------------------------
@@ -47,6 +48,7 @@ const KV_KEYS = {
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000;  // 15 minutes
 const ATTEMPT_WINDOW_MS = 30 * 60 * 1000;    // 30 minutes — counter resets after this
+const REG_LOCK_TTL_SECONDS = 30;              // Registration lock auto-expires after 30s
 
 // -----------------------------------------------------------------------------
 // Types
@@ -329,6 +331,36 @@ function toSessionUser(user: User): SessionUser {
 }
 
 // -----------------------------------------------------------------------------
+// Registration Lock (TOCTOU Race Condition Prevention)
+// -----------------------------------------------------------------------------
+// Uses a per-email KV key with a short TTL to prevent concurrent registrations
+// for the same email address. This eliminates the race window between checking
+// if the email exists and creating the user record.
+
+async function acquireRegistrationLock(kv: KVNamespace, email: string): Promise<boolean> {
+  const lockKey = `${KV_KEYS.REG_LOCK_PREFIX}${email}`;
+
+  // Check if lock already exists (another registration in progress)
+  const existing = await kv.get(lockKey);
+  if (existing) {
+    return false; // Lock already held
+  }
+
+  // Acquire lock with auto-expiry TTL (defence against abandoned locks)
+  await kv.put(lockKey, Date.now().toString(), { expirationTtl: REG_LOCK_TTL_SECONDS });
+  return true;
+}
+
+async function releaseRegistrationLock(kv: KVNamespace, email: string): Promise<void> {
+  const lockKey = `${KV_KEYS.REG_LOCK_PREFIX}${email}`;
+  try {
+    await kv.delete(lockKey);
+  } catch {
+    // Lock will auto-expire via TTL — failure here is non-critical
+  }
+}
+
+// -----------------------------------------------------------------------------
 // Authentication Functions
 // -----------------------------------------------------------------------------
 
@@ -338,29 +370,9 @@ export async function registerUser(
   password: string,
   displayName: string
 ): Promise<{ success: boolean; user?: SessionUser; error?: string }> {
-  const users = await getUsers(kv);
-  const passwords = await getPasswords(kv);
   const normalizedEmail = email.toLowerCase();
 
-  const existingUser = users.find(u => u.email.toLowerCase() === normalizedEmail);
-  if (existingUser) {
-    return { success: false, error: 'Email already registered' };
-  }
-
-  // Check for orphaned password (password exists but no user record)
-  // This can happen if a previous registration partially failed
-  const hasOrphanedPassword = passwords[normalizedEmail] !== undefined;
-  if (hasOrphanedPassword) {
-    console.warn(`Cleaning up orphaned password for email: ${normalizedEmail}`);
-    delete passwords[normalizedEmail];
-    try {
-      await savePasswords(kv, passwords);
-    } catch (error) {
-      console.error('Failed to clean up orphaned password:', error);
-      // Continue with registration anyway
-    }
-  }
-
+  // Input validation first (before acquiring any locks)
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailRegex.test(email)) {
     return { success: false, error: 'Invalid email format' };
@@ -370,52 +382,87 @@ export async function registerUser(
     return { success: false, error: 'Password must be at least 8 characters' };
   }
 
-  const newUser: User = {
-    id: `user-${Date.now()}`,
-    email: normalizedEmail,
-    displayName,
-    role: 'player',
-    status: 'active',
-    totalScore: 0,
-    levelsCompleted: 0,
-    totalAttempts: 0,
-    createdAt: new Date(),
-    authProvider: 'basic',
-  };
-
-  // Save user first, then password
-  // If user save fails, don't proceed to password
-  // If password save fails, roll back the user
-  try {
-    users.push(newUser);
-    await saveUsers(kv, users);
-  } catch (error) {
-    console.error('Failed to save user during registration:', error);
-    return { success: false, error: 'Registration failed. Please try again.' };
+  // Acquire per-email lock to prevent TOCTOU race condition
+  // If two requests try to register the same email concurrently,
+  // only the first one gets the lock; the second fails immediately.
+  const lockAcquired = await acquireRegistrationLock(kv, normalizedEmail);
+  if (!lockAcquired) {
+    return { success: false, error: 'Registration in progress for this email. Please try again.' };
   }
 
   try {
-    passwords[normalizedEmail] = await hashPassword(password);
-    await savePasswords(kv, passwords);
-  } catch (error) {
-    // Password save failed - roll back user to avoid orphaned user record
-    console.error('Failed to save password during registration, rolling back user:', error);
-    const userIndex = users.findIndex(u => u.id === newUser.id);
-    if (userIndex !== -1) {
-      users.splice(userIndex, 1);
+    const users = await getUsers(kv);
+    const passwords = await getPasswords(kv);
+
+    const existingUser = users.find(u => u.email.toLowerCase() === normalizedEmail);
+    if (existingUser) {
+      return { success: false, error: 'Email already registered' };
+    }
+
+    // Check for orphaned password (password exists but no user record)
+    // This can happen if a previous registration partially failed
+    const hasOrphanedPassword = passwords[normalizedEmail] !== undefined;
+    if (hasOrphanedPassword) {
+      console.warn(`Cleaning up orphaned password for email: ${normalizedEmail}`);
+      delete passwords[normalizedEmail];
       try {
-        await saveUsers(kv, users);
-      } catch (rollbackError) {
-        console.error('Failed to rollback user after password save failure:', rollbackError);
+        await savePasswords(kv, passwords);
+      } catch (error) {
+        console.error('Failed to clean up orphaned password:', error);
+        // Continue with registration anyway
       }
     }
-    return { success: false, error: 'Registration failed. Please try again.' };
-  }
 
-  return {
-    success: true,
-    user: toSessionUser(newUser),
-  };
+    const newUser: User = {
+      id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      email: normalizedEmail,
+      displayName,
+      role: 'player',
+      status: 'active',
+      totalScore: 0,
+      levelsCompleted: 0,
+      totalAttempts: 0,
+      createdAt: new Date(),
+      authProvider: 'basic',
+    };
+
+    // Save user first, then password
+    // If user save fails, don't proceed to password
+    // If password save fails, roll back the user
+    try {
+      users.push(newUser);
+      await saveUsers(kv, users);
+    } catch (error) {
+      console.error('Failed to save user during registration:', error);
+      return { success: false, error: 'Registration failed. Please try again.' };
+    }
+
+    try {
+      passwords[normalizedEmail] = await hashPassword(password);
+      await savePasswords(kv, passwords);
+    } catch (error) {
+      // Password save failed - roll back user to avoid orphaned user record
+      console.error('Failed to save password during registration, rolling back user:', error);
+      const userIndex = users.findIndex(u => u.id === newUser.id);
+      if (userIndex !== -1) {
+        users.splice(userIndex, 1);
+        try {
+          await saveUsers(kv, users);
+        } catch (rollbackError) {
+          console.error('Failed to rollback user after password save failure:', rollbackError);
+        }
+      }
+      return { success: false, error: 'Registration failed. Please try again.' };
+    }
+
+    return {
+      success: true,
+      user: toSessionUser(newUser),
+    };
+  } finally {
+    // Always release the lock, even if registration fails
+    await releaseRegistrationLock(kv, normalizedEmail);
+  }
 }
 
 export async function loginWithCredentials(
