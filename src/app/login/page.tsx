@@ -7,10 +7,10 @@
 
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
-import { Mail, KeyRound, Eye, EyeOff, LogIn, Github, AlertCircle } from 'lucide-react';
+import { Mail, KeyRound, Eye, EyeOff, LogIn, Github, AlertCircle, CheckCircle } from 'lucide-react';
 
 // -----------------------------------------------------------------------------
 // Starfield Background Component
@@ -110,12 +110,21 @@ const HalEye = ({ size = 48 }: { size?: number }) => (
 
 export default function LoginPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { refreshSession } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [registered, setRegistered] = useState(false);
+
+  useEffect(() => {
+    if (searchParams.get('registered') === 'true') {
+      setRegistered(true);
+      window.history.replaceState({}, '', '/login');
+    }
+  }, [searchParams]);
 
   // Handle email/password login via fetch
   const handleCredentialsLogin = async (e: React.FormEvent) => {
@@ -199,6 +208,21 @@ export default function LoginPage() {
           >
             System Access
           </h2>
+
+          {/* Success Message */}
+          {registered && (
+            <div
+              className="flex items-center gap-2 p-3 mb-4 rounded-lg text-sm"
+              style={{
+                background: 'rgba(34, 197, 94, 0.1)',
+                border: '1px solid rgba(34, 197, 94, 0.3)',
+                color: '#4ade80'
+              }}
+            >
+              <CheckCircle className="h-4 w-4 flex-shrink-0" />
+              Account created successfully! Please log in.
+            </div>
+          )}
 
           {/* Error Message */}
           {error && (
