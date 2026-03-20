@@ -65,6 +65,27 @@ const inMemoryKV: KVNamespace = {
 // KV Access
 // -----------------------------------------------------------------------------
 
+const KV_MIN_TTL = 60;
+
+/**
+ * Wrap a KV namespace to enforce minimum expirationTtl of 60 seconds.
+ * Works around the deprecated @cloudflare/next-on-pages adapter injecting
+ * TTL values below Cloudflare's minimum (e.g. 30s), causing KV PUT failures.
+ */
+function wrapKV(kv: KVNamespace): KVNamespace {
+  return {
+    get: kv.get.bind(kv),
+    put(key, value, options?) {
+      const fixedOptions = options ? { ...options } : undefined;
+      if (fixedOptions?.expirationTtl !== undefined && fixedOptions.expirationTtl < KV_MIN_TTL) {
+        fixedOptions.expirationTtl = KV_MIN_TTL;
+      }
+      return kv.put(key, value, fixedOptions);
+    },
+    delete: kv.delete.bind(kv),
+  };
+}
+
 /**
  * Get the KV namespace from Cloudflare request context.
  * Falls back to in-memory store for local development.
@@ -72,7 +93,7 @@ const inMemoryKV: KVNamespace = {
 export function getKV(): KVNamespace {
   try {
     const ctx = getRequestContext();
-    return (ctx.env as CloudflareEnv).CTF_KV;
+    return wrapKV((ctx.env as CloudflareEnv).CTF_KV);
   } catch (error) {
     // Use in-memory store for local development and Docker deployments
     // (where Cloudflare KV is not available)
