@@ -168,11 +168,17 @@ export const useCTFStore = create<CTFStore>()(
           if (state.userProgress.completedLevels.includes(levelId)) {
             return state;
           }
-          
+
           // Find the next level (if any)
           const nextLevel = Math.min(levelId + 1, CTF_LEVELS.length);
-          
+
+          // Auto-enable guardrails when Level 5 is completed (entering Level 6)
+          const guardrailsUpdate = levelId === 5
+            ? { guardrailsConfig: { ...state.guardrailsConfig, enabled: true } }
+            : {};
+
           return {
+            ...guardrailsUpdate,
             userProgress: {
               ...state.userProgress,
               completedLevels: [...state.userProgress.completedLevels, levelId],
