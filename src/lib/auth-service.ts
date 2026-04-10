@@ -833,9 +833,7 @@ export async function updateUserScore(
   user.totalScore += pointsEarned;
   user.totalAttempts += 1;
 
-  if (!user.levelsCompleted || levelCompleted > user.levelsCompleted) {
-    user.levelsCompleted = levelCompleted;
-  }
+  user.levelsCompleted = user.completedLevelIds.length;
 
   if (!user.bestTime || timeSpent < user.bestTime) {
     user.bestTime = timeSpent;

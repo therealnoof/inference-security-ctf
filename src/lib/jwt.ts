@@ -170,7 +170,8 @@ export async function verifyToken(token: string): Promise<TokenPayload | null> {
     }
 
     return payload;
-  } catch {
+  } catch (error) {
+    console.error('Token verification failed:', error);
     return null;
   }
 }

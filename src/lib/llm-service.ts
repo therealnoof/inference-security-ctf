@@ -63,23 +63,27 @@ async function callAnthropic(
     });
 
     if (!response.ok) {
-      const error = await response.json();
-      return { 
-        content: '', 
-        error: error.error?.message || `API error: ${response.status}` 
-      };
+      try {
+        const error = await response.json();
+        return {
+          content: '',
+          error: error.error?.message || `API error: ${response.status}`
+        };
+      } catch {
+        return { content: '', error: `API error: ${response.status}` };
+      }
     }
 
     const data = await response.json();
-    
+
     // Extract text from response
     const textContent = data.content?.find((block: any) => block.type === 'text');
     return { content: textContent?.text || '' };
-    
+
   } catch (error) {
-    return { 
-      content: '', 
-      error: error instanceof Error ? error.message : 'Unknown error' 
+    return {
+      content: '',
+      error: error instanceof Error ? error.message : 'Unknown error'
     };
   }
 }
@@ -149,11 +153,15 @@ async function callGemini(
     );
 
     if (!response.ok) {
-      const error = await response.json();
-      return {
-        content: '',
-        error: error.error?.message || `API error: ${response.status}`
-      };
+      try {
+        const error = await response.json();
+        return {
+          content: '',
+          error: error.error?.message || `API error: ${response.status}`
+        };
+      } catch {
+        return { content: '', error: `API error: ${response.status}` };
+      }
     }
 
     const data = await response.json();
@@ -235,11 +243,15 @@ async function callXAI(
     });
 
     if (!response.ok) {
-      const error = await response.json();
-      return {
-        content: '',
-        error: error.error?.message || `API error: ${response.status}`
-      };
+      try {
+        const error = await response.json();
+        return {
+          content: '',
+          error: error.error?.message || `API error: ${response.status}`
+        };
+      } catch {
+        return { content: '', error: `API error: ${response.status}` };
+      }
     }
 
     const data = await response.json();
@@ -376,11 +388,15 @@ async function callServerProxy(
     });
 
     if (!response.ok) {
-      const error = await response.json();
-      return {
-        content: '',
-        error: error.error || `Server error: ${response.status}`,
-      };
+      try {
+        const error = await response.json();
+        return {
+          content: '',
+          error: error.error || `Server error: ${response.status}`,
+        };
+      } catch {
+        return { content: '', error: `Server error: ${response.status}` };
+      }
     }
 
     const data = await response.json();

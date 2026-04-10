@@ -47,6 +47,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const fetchSession = async () => {
     try {
       const res = await fetch("/api/auth/session");
+      if (!res.ok) {
+        setSession(null);
+        setStatus("unauthenticated");
+        return;
+      }
       const data = await res.json();
 
       if (data.user) {
