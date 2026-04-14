@@ -10,6 +10,7 @@ export const runtime = 'edge';
 import { NextRequest, NextResponse } from "next/server";
 import {
   getAllUsers,
+  getUserById,
   suspendUser,
   unsuspendUser,
   banUser,
@@ -18,7 +19,7 @@ import {
   logAdminAction
 } from "@/lib/auth-service";
 import { getKV } from "@/lib/cloudflare";
-import { hasPermission, UserRole, UserStatus } from "@/types/auth";
+import { canManageRole, hasPermission, UserRole, UserStatus } from "@/types/auth";
 import { verifyToken } from "@/lib/jwt";
 
 // Check admin permission using cookie-based auth with HMAC-signed tokens
@@ -108,9 +109,34 @@ export async function POST(request: NextRequest) {
     if (action && userIds && Array.isArray(userIds)) {
       const results = [];
 
-      for (const userId of userIds) {
-        let result;
+      // Fail fast on unknown actions before touching any user
+      const validActions = ['suspend', 'unsuspend', 'ban', 'delete', 'change_role'];
+      if (!validActions.includes(action)) {
+        return NextResponse.json(
+          { error: `Unknown action: ${action}` },
+          { status: 400 }
+        );
+      }
+      if (action === 'change_role' && !newRole) {
+        return NextResponse.json(
+          { error: "newRole required for change_role action" },
+          { status: 400 }
+        );
+      }
 
+      for (const userId of userIds) {
+        // Enforce role hierarchy — an admin cannot act on users at or above their role
+        const target = await getUserById(kv, userId);
+        if (!target) {
+          results.push({ userId, success: false, error: 'User not found' });
+          continue;
+        }
+        if (!canManageRole(auth.userRole!, target.role)) {
+          results.push({ userId, success: false, error: 'Forbidden: cannot manage this user' });
+          continue;
+        }
+
+        let result;
         switch (action) {
           case 'suspend':
             result = await suspendUser(kv, userId, reason || 'Bulk action', auth.userId!);
@@ -125,19 +151,8 @@ export async function POST(request: NextRequest) {
             result = await deleteUser(kv, userId);
             break;
           case 'change_role':
-            if (!newRole) {
-              return NextResponse.json(
-                { error: "newRole required for change_role action" },
-                { status: 400 }
-              );
-            }
             result = await changeUserRole(kv, userId, newRole, auth.userId!);
             break;
-          default:
-            return NextResponse.json(
-              { error: `Unknown action: ${action}` },
-              { status: 400 }
-            );
         }
 
         results.push({ userId, ...result });

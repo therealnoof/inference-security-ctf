@@ -84,9 +84,11 @@ interface UserRowProps {
   user: User;
   onAction: (action: string, userId: string) => void;
   currentUserRole: UserRole;
+  selected: boolean;
+  onSelectToggle: (userId: string) => void;
 }
 
-function UserRow({ user, onAction, currentUserRole }: UserRowProps) {
+function UserRow({ user, onAction, currentUserRole, selected, onSelectToggle }: UserRowProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0, openUpward: false });
   const buttonRef = React.useRef<HTMLButtonElement>(null);
@@ -125,7 +127,20 @@ function UserRow({ user, onAction, currentUserRole }: UserRowProps) {
     (currentUserRole === 'admin' && user.role !== 'admin' && user.role !== 'superadmin');
   
   return (
-    <tr className="border-b border-gray-800 hover:bg-gray-800/50">
+    <tr className={cn("border-b border-gray-800 hover:bg-gray-800/50", selected && "bg-blue-500/5")}>
+      {/* Select checkbox */}
+      <td className="px-4 py-3 w-10">
+        {canManage && (
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={() => onSelectToggle(user.id)}
+            aria-label={`Select ${user.displayName}`}
+            className="h-4 w-4 rounded border-gray-600 bg-gray-800 accent-blue-500 cursor-pointer"
+          />
+        )}
+      </td>
+
       {/* User Info */}
       <td className="px-4 py-3">
         <div className="flex items-center gap-3">
@@ -227,7 +242,15 @@ function UserRow({ user, onAction, currentUserRole }: UserRowProps) {
                     <UserCog className="h-4 w-4 text-blue-500" />
                     Change Role
                   </button>
-                  
+
+                  <button
+                    onClick={() => { onAction('resetProgress', user.id); setMenuOpen(false); }}
+                    className="w-full px-4 py-2 text-left text-sm text-gray-300 hover:bg-gray-700 flex items-center gap-2"
+                  >
+                    <RotateCcw className="h-4 w-4 text-amber-500" />
+                    Reset Progress
+                  </button>
+
                   <div className="border-t border-gray-700 my-1" />
                   
                   <button
@@ -1183,6 +1206,11 @@ export default function AdminDashboard() {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [resetting, setResetting] = useState(false);
 
+  // Bulk selection state
+  const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(new Set());
+  const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+
   // Current user (would come from auth context in production)
   const currentUserRole: UserRole = 'superadmin';
   
@@ -1232,11 +1260,47 @@ export default function AdminDashboard() {
     loadUsers();
   }, [loadUsers]);
 
+  // Clear selections whenever the visible user list changes (page/filter/search)
+  useEffect(() => {
+    setSelectedUserIds(new Set());
+  }, [currentPage, searchQuery, roleFilter, statusFilter]);
+
   // Handle user actions
   const handleAction = (action: string, userId: string) => {
     setSelectedUserId(userId);
     setModalAction(action);
     setActionReason("");
+  };
+
+  // Toggle a single user's selection
+  const toggleUserSelection = (userId: string) => {
+    setSelectedUserIds(prev => {
+      const next = new Set(prev);
+      if (next.has(userId)) next.delete(userId);
+      else next.add(userId);
+      return next;
+    });
+  };
+
+  // Toggle select-all for currently visible, manageable users
+  const selectableUsers = users.filter(u =>
+    currentUserRole === 'superadmin' ||
+    (currentUserRole === 'admin' && u.role !== 'admin' && u.role !== 'superadmin')
+  );
+  const allVisibleSelected =
+    selectableUsers.length > 0 &&
+    selectableUsers.every(u => selectedUserIds.has(u.id));
+
+  const toggleSelectAllVisible = () => {
+    setSelectedUserIds(prev => {
+      const next = new Set(prev);
+      if (allVisibleSelected) {
+        selectableUsers.forEach(u => next.delete(u.id));
+      } else {
+        selectableUsers.forEach(u => next.add(u.id));
+      }
+      return next;
+    });
   };
   
   const executeAction = async () => {
@@ -1262,6 +1326,17 @@ export default function AdminDashboard() {
         if (!response.ok) {
           const data = await response.json();
           throw new Error(data.error || 'Failed to change role');
+        }
+      } else if (modalAction === 'resetProgress') {
+        // Per-user progress reset
+        const response = await fetch('/api/admin/reset-stats', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: selectedUserId }),
+        });
+        if (!response.ok) {
+          const data = await response.json();
+          throw new Error(data.error || 'Failed to reset user progress');
         }
       } else {
         // PATCH request for suspend/unsuspend/ban
@@ -1290,6 +1365,40 @@ export default function AdminDashboard() {
   };
   
   const totalPages = Math.ceil(totalUsers / itemsPerPage);
+
+  // Bulk delete selected users
+  const handleBulkDelete = async () => {
+    if (selectedUserIds.size === 0) return;
+    setBulkDeleting(true);
+    try {
+      const userIds = Array.from(selectedUserIds);
+      const response = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete', userIds }),
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || 'Bulk delete failed');
+      }
+
+      const data = await response.json();
+      const failures = (data.results || []).filter((r: { success?: boolean }) => !r.success);
+      if (failures.length > 0) {
+        alert(`Deleted ${userIds.length - failures.length} of ${userIds.length} users. ${failures.length} failed (likely permission-restricted).`);
+      }
+
+      setSelectedUserIds(new Set());
+      loadUsers();
+    } catch (error) {
+      console.error('Bulk delete failed:', error);
+      alert(error instanceof Error ? error.message : 'Bulk delete failed');
+    } finally {
+      setBulkDeleting(false);
+      setShowBulkDeleteConfirm(false);
+    }
+  };
 
   // Reset all stats
   const handleResetAllStats = async () => {
@@ -1481,11 +1590,47 @@ export default function AdminDashboard() {
             </div>
           </CardHeader>
           
+          {/* Bulk action bar — visible when at least one user is selected */}
+          {selectedUserIds.size > 0 && (
+            <div className="flex items-center justify-between gap-3 px-4 py-3 border-t border-gray-800 bg-blue-500/5">
+              <div className="text-sm text-gray-300">
+                <span className="font-medium text-blue-400">{selectedUserIds.size}</span> user{selectedUserIds.size === 1 ? '' : 's'} selected
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSelectedUserIds(new Set())}
+                >
+                  Clear
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => setShowBulkDeleteConfirm(true)}
+                  className="bg-red-600 hover:bg-red-700 text-white"
+                >
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  Delete Selected
+                </Button>
+              </div>
+            </div>
+          )}
+
           <CardContent className="p-0">
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead>
                   <tr className="border-b border-gray-800 text-left">
+                    <th className="px-4 py-3 w-10">
+                      <input
+                        type="checkbox"
+                        checked={allVisibleSelected}
+                        onChange={toggleSelectAllVisible}
+                        disabled={selectableUsers.length === 0}
+                        aria-label="Select all visible users"
+                        className="h-4 w-4 rounded border-gray-600 bg-gray-800 accent-blue-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                      />
+                    </th>
                     <th className="px-4 py-3 text-sm font-medium text-gray-500">User</th>
                     <th className="px-4 py-3 text-sm font-medium text-gray-500">Role</th>
                     <th className="px-4 py-3 text-sm font-medium text-gray-500">Status</th>
@@ -1498,23 +1643,25 @@ export default function AdminDashboard() {
                 <tbody>
                   {loading ? (
                     <tr>
-                      <td colSpan={7} className="px-4 py-8 text-center text-gray-500">
+                      <td colSpan={8} className="px-4 py-8 text-center text-gray-500">
                         Loading users...
                       </td>
                     </tr>
                   ) : users.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-4 py-8 text-center text-gray-500">
+                      <td colSpan={8} className="px-4 py-8 text-center text-gray-500">
                         No users found
                       </td>
                     </tr>
                   ) : (
                     users.map(user => (
-                      <UserRow 
-                        key={user.id} 
-                        user={user} 
+                      <UserRow
+                        key={user.id}
+                        user={user}
                         onAction={handleAction}
                         currentUserRole={currentUserRole}
+                        selected={selectedUserIds.has(user.id)}
+                        onSelectToggle={toggleUserSelection}
                       />
                     ))
                   )}
@@ -1599,6 +1746,16 @@ export default function AdminDashboard() {
         onCancel={() => setModalAction(null)}
       />
 
+      <ConfirmModal
+        isOpen={modalAction === 'resetProgress'}
+        title="Reset User Progress"
+        message="This will reset the user's scores, completed levels, attempts, and best times to zero. The user account itself will remain active. This cannot be undone."
+        confirmText="Reset Progress"
+        confirmVariant="warning"
+        onConfirm={executeAction}
+        onCancel={() => setModalAction(null)}
+      />
+
       {/* Change Role Modal */}
       {modalAction === 'changeRole' && (
         <>
@@ -1627,6 +1784,52 @@ export default function AdminDashboard() {
                 <Button variant="ghost" onClick={() => setModalAction(null)}>Cancel</Button>
                 <Button className="bg-blue-600 hover:bg-blue-700" onClick={executeAction}>
                   Change Role
+                </Button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Bulk Delete Confirmation Modal */}
+      {showBulkDeleteConfirm && (
+        <>
+          <div className="fixed inset-0 bg-black/60 z-40" onClick={() => !bulkDeleting && setShowBulkDeleteConfirm(false)} />
+          <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
+            <div className="bg-gray-900 border border-red-800 rounded-xl max-w-md w-full p-6">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="p-2 bg-red-500/20 rounded-lg">
+                  <Trash2 className="h-6 w-6 text-red-500" />
+                </div>
+                <h3 className="text-lg font-semibold text-white">Delete Selected Users</h3>
+              </div>
+              <p className="text-gray-400 mb-2">
+                This will permanently delete <strong className="text-white">{selectedUserIds.size}</strong> user{selectedUserIds.size === 1 ? '' : 's'} and all their data.
+              </p>
+              <p className="text-red-400 text-sm mb-4">
+                This action cannot be undone. Users at or above your role level will be skipped.
+              </p>
+
+              <div className="flex justify-end gap-2">
+                <Button variant="ghost" onClick={() => setShowBulkDeleteConfirm(false)} disabled={bulkDeleting}>
+                  Cancel
+                </Button>
+                <Button
+                  className="bg-red-600 hover:bg-red-700"
+                  onClick={handleBulkDelete}
+                  disabled={bulkDeleting}
+                >
+                  {bulkDeleting ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                      Deleting...
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Delete {selectedUserIds.size} User{selectedUserIds.size === 1 ? '' : 's'}
+                    </>
+                  )}
                 </Button>
               </div>
             </div>
