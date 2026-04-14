@@ -376,6 +376,7 @@ interface ApiKeyConfig {
   defaultProvider: 'anthropic' | 'gemini' | 'xai';
   defaultModel: string;
   enabled: boolean;
+  guardrailsVisible: boolean;
 }
 
 function ApiKeyManagement() {
@@ -387,6 +388,7 @@ function ApiKeyManagement() {
     defaultProvider: 'anthropic',
     defaultModel: 'claude-sonnet-4-5-20250929',
     enabled: false,
+    guardrailsVisible: false,
   });
   const [showKeys, setShowKeys] = useState({
     anthropic: false,
@@ -412,6 +414,7 @@ function ApiKeyManagement() {
             defaultProvider: data.defaultProvider || 'anthropic',
             defaultModel: data.defaultModel || '',
             enabled: data.enabled || false,
+            guardrailsVisible: !!data.guardrailsVisible,
           });
         }
       } catch (e) {
@@ -575,6 +578,32 @@ function ApiKeyManagement() {
       </CardHeader>
 
       <CardContent className="space-y-4">
+        {/* Player UI Visibility Controls */}
+        <div className="rounded-lg border border-gray-700 bg-gray-900/40 p-4 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <Label className="text-gray-200">Show F5 Guardrails to Players</Label>
+              <p className="text-xs text-gray-500 mt-1">
+                When off, players cannot see or toggle guardrails in their settings. Level 6 stays disabled by default.
+              </p>
+            </div>
+            <button
+              onClick={() => setConfig(c => ({ ...c, guardrailsVisible: !c.guardrailsVisible }))}
+              className={cn(
+                "relative w-12 h-6 rounded-full transition-colors flex-shrink-0",
+                config.guardrailsVisible ? "bg-amber-500" : "bg-gray-700"
+              )}
+            >
+              <span
+                className={cn(
+                  "absolute top-1 w-4 h-4 rounded-full bg-white transition-transform",
+                  config.guardrailsVisible ? "left-7" : "left-1"
+                )}
+              />
+            </button>
+          </div>
+        </div>
+
         {config.enabled && (
           <>
             {/* Default Provider Selection */}
@@ -831,27 +860,6 @@ function ApiKeyManagement() {
                 </Button>
               )}
             </div>
-
-            {/* Save Button */}
-            <div className="flex items-center justify-between pt-2">
-              <p className="text-xs text-gray-500">
-                When enabled, users won&apos;t need to provide their own API keys.
-              </p>
-              <Button
-                onClick={handleSave}
-                disabled={saving}
-                className="bg-amber-600 hover:bg-amber-700"
-              >
-                {saving ? (
-                  <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                ) : saved ? (
-                  <CheckCircle className="h-4 w-4 mr-2" />
-                ) : (
-                  <Save className="h-4 w-4 mr-2" />
-                )}
-                {saved ? "Saved!" : "Save Configuration"}
-              </Button>
-            </div>
           </>
         )}
 
@@ -862,6 +870,29 @@ function ApiKeyManagement() {
             <span className="text-amber-500/70">Currently using BYOK (Bring Your Own Key) mode.</span>
           </p>
         )}
+
+        {/* Save Button — always visible so player visibility toggle can be saved independently */}
+        <div className="flex items-center justify-between pt-2 border-t border-gray-800">
+          <p className="text-xs text-gray-500">
+            {config.enabled
+              ? "When enabled, users won't need to provide their own API keys."
+              : "Save player visibility settings without enabling system keys."}
+          </p>
+          <Button
+            onClick={handleSave}
+            disabled={saving}
+            className="bg-amber-600 hover:bg-amber-700"
+          >
+            {saving ? (
+              <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+            ) : saved ? (
+              <CheckCircle className="h-4 w-4 mr-2" />
+            ) : (
+              <Save className="h-4 w-4 mr-2" />
+            )}
+            {saved ? "Saved!" : "Save Configuration"}
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );

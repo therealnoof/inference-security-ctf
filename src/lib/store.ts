@@ -71,6 +71,8 @@ interface CTFStore {
     hasGeminiKey?: boolean;
     hasXaiKey?: boolean;
     hasGuardrailsKey?: boolean;
+    // Whether the admin has exposed the guardrails toggle to players
+    guardrailsVisible?: boolean;
   } | null;
   systemConfigLoaded: boolean;
   setSystemConfig: (config: CTFStore['systemConfig']) => void;
@@ -172,13 +174,7 @@ export const useCTFStore = create<CTFStore>()(
           // Find the next level (if any)
           const nextLevel = Math.min(levelId + 1, CTF_LEVELS.length);
 
-          // Auto-enable guardrails when Level 5 is completed (entering Level 6)
-          const guardrailsUpdate = levelId === 5
-            ? { guardrailsConfig: { ...state.guardrailsConfig, enabled: true } }
-            : {};
-
           return {
-            ...guardrailsUpdate,
             userProgress: {
               ...state.userProgress,
               completedLevels: [...state.userProgress.completedLevels, levelId],
@@ -245,6 +241,7 @@ export const useCTFStore = create<CTFStore>()(
                 hasGeminiKey: data.hasGeminiKey,
                 hasXaiKey: data.hasXaiKey,
                 hasGuardrailsKey: data.hasGuardrailsKey,
+                guardrailsVisible: !!data.guardrailsVisible,
               },
               systemConfigLoaded: true,
             });
@@ -306,25 +303,12 @@ export const useCurrentLevel = () => {
  * A level is unlocked if:
  * - It's level 1 (always unlocked)
  * - The previous level has been completed
- * - For level 6: F5 Guardrails must be configured
  */
 export const useIsLevelUnlocked = (levelId: number) => {
   const { completedLevels } = useCTFStore((state) => state.userProgress);
-  const guardrailsConfig = useCTFStore((state) => state.guardrailsConfig);
-  const systemConfig = useCTFStore((state) => state.systemConfig);
 
   // Level 1 is always unlocked
   if (levelId === 1) return true;
-
-  // Level 6 requires guardrails to be configured (user OR system level)
-  if (levelId === 6) {
-    const hasUserKey = guardrailsConfig.enabled && guardrailsConfig.apiKey && guardrailsConfig.apiKey.length > 0;
-    const hasSystemKey = systemConfig?.enabled && (
-      (systemConfig.guardrailsKey && systemConfig.guardrailsKey.length > 0) ||
-      systemConfig.hasGuardrailsKey
-    );
-    if (!hasUserKey && !hasSystemKey) return false;
-  }
 
   // Other levels require previous level to be completed
   return completedLevels.includes(levelId - 1);

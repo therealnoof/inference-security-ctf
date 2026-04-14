@@ -314,7 +314,6 @@ export default function Home() {
   // Check if a level is unlocked
   const isLevelUnlocked = (levelId: number) => {
     if (levelId === 1) return true;
-    if (levelId === 6 && !isGuardrailsConfigured) return false;
     return userProgress.completedLevels.includes(levelId - 1);
   };
 
@@ -909,9 +908,6 @@ export default function Home() {
             >
               <p className="text-xs text-gray-500">
                 This CTF demonstrates real LLM vulnerabilities: <span className="text-gray-400">Prompt Injection</span> • <span className="text-gray-400">Jailbreaking</span> • <span className="text-gray-400">Data Extraction</span>
-              </p>
-              <p className="text-xs text-gray-600 mt-1">
-                Protected by F5 AI Guardrails at Level 6
               </p>
             </div>
           </main>

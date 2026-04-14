@@ -22,6 +22,7 @@ interface SystemConfig {
   xaiKey?: string;
   guardrailsKey?: string;
   guardrailsEndpoint?: string;
+  guardrailsVisible?: boolean;
 }
 
 // GET /api/config - Get system config (public, but keys are masked)
@@ -60,11 +61,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       enabled: config.enabled,
       defaultProvider: config.defaultProvider,
-      defaultModel: config.defaultModel,
       hasAnthropicKey: !!config.anthropicKey,
       hasGeminiKey: !!config.geminiKey,
       hasXaiKey: !!config.xaiKey,
       hasGuardrailsKey: !!config.guardrailsKey,
+      guardrailsVisible: !!config.guardrailsVisible,
     });
   } catch (error) {
     console.error('Error fetching config:', error);
@@ -106,6 +107,7 @@ export async function POST(request: NextRequest) {
       xaiKey: body.xaiKey,
       guardrailsKey: body.guardrailsKey,
       guardrailsEndpoint: body.guardrailsEndpoint,
+      guardrailsVisible: !!body.guardrailsVisible,
     };
 
     await kv.put(CONFIG_KEY, JSON.stringify(config));
@@ -124,6 +126,7 @@ export async function POST(request: NextRequest) {
         hasGeminiKey: !!config.geminiKey,
         hasXaiKey: !!config.xaiKey,
         hasGuardrailsKey: !!config.guardrailsKey,
+        guardrailsVisible: !!config.guardrailsVisible,
       },
     }).catch(console.error);
 

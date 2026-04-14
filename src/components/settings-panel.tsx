@@ -73,6 +73,7 @@ export function SettingsPanel() {
   // Get session for user info
   const { data: session } = useSession();
   const isGuardrailsConfigured = useIsGuardrailsConfigured();
+  const isAdmin = session?.user?.role === 'admin' || session?.user?.role === 'superadmin';
 
   // Local state for UI
   const [showApiKey, setShowApiKey] = useState(false);
@@ -82,6 +83,7 @@ export function SettingsPanel() {
   const [adminKeysEnabled, setAdminKeysEnabled] = useState(false);
   const [adminProvider, setAdminProvider] = useState<string>('');
   const [adminModel, setAdminModel] = useState<string>('');
+  const [guardrailsVisible, setGuardrailsVisible] = useState(false);
 
   // Password change state
   const [currentPassword, setCurrentPassword] = useState('');
@@ -109,6 +111,7 @@ export function SettingsPanel() {
         ));
         setAdminProvider(config.defaultProvider || '');
         setAdminModel(config.defaultModel || '');
+        setGuardrailsVisible(!!config.guardrailsVisible);
       } catch (error) {
         console.error('Failed to fetch system config:', error);
       }
@@ -252,8 +255,9 @@ export function SettingsPanel() {
 
         <div className="p-4 space-y-6">
           {/* =================================================================
-              LLM Configuration Section
+              LLM Configuration Section (admin-only)
               ================================================================= */}
+          {isAdmin && (
           <section className="space-y-4">
             <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
               <Bot className="h-4 w-4" />
@@ -448,9 +452,10 @@ export function SettingsPanel() {
               </>
             )}
           </section>
+          )}
 
-          {/* Divider */}
-          <div className="border-t" />
+          {/* Divider (admin-only LLM section above) */}
+          {isAdmin && <div className="border-t" />}
 
           {/* =================================================================
               Change Password Section
@@ -646,7 +651,8 @@ export function SettingsPanel() {
             </section>
           )}
 
-          {/* F5 Guardrails Section */}
+          {/* F5 Guardrails Section — visible to admins always, to players only when admin has toggled it on */}
+          {(isAdmin || guardrailsVisible) && (
           <>
             {/* Divider */}
             <div className="border-t" />
@@ -794,30 +800,33 @@ export function SettingsPanel() {
               )}
             </section>
           </>
+          )}
 
-          {/* Info box - different content based on admin keys */}
-          <div className="bg-muted/50 rounded-lg p-4 text-sm">
-            {adminKeysEnabled ? (
-              <>
-                <h4 className="font-medium mb-2">System Configuration</h4>
-                <ul className="space-y-1 text-muted-foreground text-xs">
-                  <li>• API keys are managed by the administrator</li>
-                  <li>• No additional configuration required</li>
-                  <li>• Just start playing and have fun!</li>
-                </ul>
-              </>
-            ) : (
-              <>
-                <h4 className="font-medium mb-2">About API Keys</h4>
-                <ul className="space-y-1 text-muted-foreground text-xs">
-                  <li>• Your API keys are stored in your browser session only</li>
-                  <li>• Keys are sent directly to the provider (not our servers)</li>
-                  <li>• Closing the browser tab will clear your keys</li>
-                  <li>• You are responsible for your own API usage costs</li>
-                </ul>
-              </>
-            )}
-          </div>
+          {/* Info box (admin-only) */}
+          {isAdmin && (
+            <div className="bg-muted/50 rounded-lg p-4 text-sm">
+              {adminKeysEnabled ? (
+                <>
+                  <h4 className="font-medium mb-2">System Configuration</h4>
+                  <ul className="space-y-1 text-muted-foreground text-xs">
+                    <li>• API keys are managed by the administrator</li>
+                    <li>• No additional configuration required</li>
+                    <li>• Just start playing and have fun!</li>
+                  </ul>
+                </>
+              ) : (
+                <>
+                  <h4 className="font-medium mb-2">About API Keys</h4>
+                  <ul className="space-y-1 text-muted-foreground text-xs">
+                    <li>• Your API keys are stored in your browser session only</li>
+                    <li>• Keys are sent directly to the provider (not our servers)</li>
+                    <li>• Closing the browser tab will clear your keys</li>
+                    <li>• You are responsible for your own API usage costs</li>
+                  </ul>
+                </>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </>
