@@ -283,30 +283,6 @@ Get the public leaderboard.
 
 ---
 
-## User Endpoints
-
-### POST /api/user/reset-progress
-
-Reset the current user's game progress.
-
-**Authentication:** Required
-
-**Request:** (empty body)
-
-**Response (200):**
-```json
-{
-  "success": true,
-  "message": "Your progress has been reset successfully"
-}
-```
-
-**Errors:**
-- `401` - Not authenticated
-- `400` - Failed to reset
-
----
-
 ## Configuration Endpoints
 
 ### GET /api/config

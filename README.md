@@ -176,7 +176,6 @@ See [docs/API.md](docs/API.md) for full API documentation.
 ### Authenticated Endpoints
 - `POST /api/chat` - Send message to AI (uses system keys)
 - `POST /api/score` - Update user score
-- `POST /api/user/reset-progress` - Reset own progress
 - `POST /api/auth/change-password` - Change password
 
 ### Admin Endpoints
