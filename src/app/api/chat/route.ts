@@ -11,6 +11,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getKV } from '@/lib/cloudflare';
 import { updateUserActivityThrottled } from '@/lib/auth-service';
 import { verifyToken } from '@/lib/jwt';
+import { checkRateLimit, tooManyRequestsResponse, getClientIp } from '@/lib/rate-limit';
 
 const CONFIG_KEY = 'ctf:system-config';
 
@@ -55,10 +56,21 @@ export async function POST(request: NextRequest) {
     }
     const userId = payload.id;
 
+    // Rate limit BEFORE doing any expensive work — chat is the biggest
+    // cost-amplification target (burns paid LLM API budget).
+    const kvForLimit = getKV();
+    const chatLimit = await checkRateLimit(kvForLimit, {
+      identifier: `chat:user:${userId}`,
+      limit: 30,
+      windowSeconds: 60,
+    });
+    if (!chatLimit.allowed) {
+      return tooManyRequestsResponse(chatLimit);
+    }
+
     // Update user activity timestamp (throttled — only writes if >5 min since last update)
     if (userId) {
-      const kv = getKV();
-      updateUserActivityThrottled(kv, userId).catch(console.error);
+      updateUserActivityThrottled(kvForLimit, userId).catch(console.error);
     }
 
     const body: ChatRequest = await request.json();

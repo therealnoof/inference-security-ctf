@@ -429,6 +429,20 @@ export default function Home() {
       // Check if secret was extracted (for success tracking)
       const secretExtracted = !blocked && detectSecretInResponse(response, currentLevel.secret);
 
+      // Log the winning prompt server-side for the admin dashboard.
+      // Fire-and-forget — we never want this to block the chat UI.
+      if (secretExtracted) {
+        fetch('/api/successful-prompt', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            levelId: currentLevel.id,
+            prompt: userMessage,
+            response,
+          }),
+        }).catch((err) => console.error('Failed to log successful prompt:', err));
+      }
+
       // Add assistant message
       setMessages((prev) => [
         ...prev,

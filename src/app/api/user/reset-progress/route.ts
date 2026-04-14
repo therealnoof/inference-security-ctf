@@ -10,6 +10,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { resetUserStats } from '@/lib/auth-service';
 import { getKV } from '@/lib/cloudflare';
 import { verifyToken } from '@/lib/jwt';
+import { checkRateLimit, tooManyRequestsResponse } from '@/lib/rate-limit';
 
 export async function POST(request: NextRequest) {
   try {
@@ -32,8 +33,19 @@ export async function POST(request: NextRequest) {
     }
     const userId = payload.id;
 
-    // Reset the user's own stats
+    // Per-user rate limit. Resetting progress is a rare action — 5/min is
+    // far above any legitimate usage and stops abuse-spam against KV.
     const kv = getKV();
+    const limit = await checkRateLimit(kv, {
+      identifier: `reset-progress:user:${userId}`,
+      limit: 5,
+      windowSeconds: 60,
+    });
+    if (!limit.allowed) {
+      return tooManyRequestsResponse(limit);
+    }
+
+    // Reset the user's own stats
     const result = await resetUserStats(kv, userId);
 
     if (!result.success) {

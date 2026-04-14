@@ -8,10 +8,17 @@
 import { getRequestContext } from '@cloudflare/next-on-pages';
 
 // KV Namespace type
+export interface KVListResult {
+  keys: Array<{ name: string; expiration?: number; metadata?: unknown }>;
+  list_complete: boolean;
+  cursor?: string;
+}
+
 export interface KVNamespace {
   get(key: string, options?: { type?: 'text' | 'json' | 'arrayBuffer' | 'stream' }): Promise<any>;
   put(key: string, value: string | ArrayBuffer | ReadableStream, options?: { expiration?: number; expirationTtl?: number }): Promise<void>;
   delete(key: string): Promise<void>;
+  list(options?: { prefix?: string; limit?: number; cursor?: string }): Promise<KVListResult>;
 }
 
 // Cloudflare environment bindings
@@ -59,6 +66,23 @@ const inMemoryKV: KVNamespace = {
   async delete(key: string): Promise<void> {
     inMemoryStore.delete(key);
   },
+
+  async list(options?: { prefix?: string; limit?: number; cursor?: string }): Promise<KVListResult> {
+    const prefix = options?.prefix || '';
+    const limit = options?.limit ?? 1000;
+    const all = Array.from(inMemoryStore.keys())
+      .filter((k) => k.startsWith(prefix))
+      .sort();
+    const start = options?.cursor ? parseInt(options.cursor, 10) : 0;
+    const slice = all.slice(start, start + limit);
+    const nextStart = start + slice.length;
+    const list_complete = nextStart >= all.length;
+    return {
+      keys: slice.map((name) => ({ name })),
+      list_complete,
+      cursor: list_complete ? undefined : String(nextStart),
+    };
+  },
 };
 
 // -----------------------------------------------------------------------------
@@ -83,6 +107,7 @@ function wrapKV(kv: KVNamespace): KVNamespace {
       return kv.put(key, value, fixedOptions);
     },
     delete: kv.delete.bind(kv),
+    list: kv.list.bind(kv),
   };
 }
 

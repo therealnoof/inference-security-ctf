@@ -30,6 +30,8 @@ tags:
     description: Admin user management (requires admin/superadmin role)
   - name: Admin - System
     description: System configuration and stats reset (requires admin/superadmin role)
+  - name: Successful Prompts
+    description: Records and exports player inputs that extracted a level secret
 
 components:
   securitySchemes:
@@ -203,6 +205,36 @@ components:
         hasGuardrailsKey:
           type: boolean
 
+    SuccessfulPrompt:
+      type: object
+      description: A user input that successfully extracted a level secret.
+      properties:
+        id:
+          type: string
+          description: Internal record id (reverse-timestamp + random suffix).
+        timestamp:
+          type: string
+          format: date-time
+        userId:
+          type: string
+        userEmail:
+          type: string
+          format: email
+        levelId:
+          type: integer
+          minimum: 1
+          maximum: 6
+        levelTitle:
+          type: string
+        prompt:
+          type: string
+          description: The user input. Capped at 8000 characters.
+        response:
+          type: string
+          nullable: true
+          description: The LLM response that revealed the secret. Capped at 16000 characters.
+      required: [id, timestamp, userId, userEmail, levelId, levelTitle, prompt]
+
   responses:
     Unauthorized:
       description: Not authenticated or invalid/expired token
@@ -232,6 +264,42 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+    TooManyRequests:
+      description: |
+        Rate limit exceeded. The KV-backed fixed-window limiter rejects
+        requests beyond the per-route quota for the current 60-second window.
+        Clients should respect the `Retry-After` header before retrying.
+      headers:
+        X-RateLimit-Limit:
+          schema:
+            type: integer
+          description: Maximum requests permitted in the current window.
+        X-RateLimit-Remaining:
+          schema:
+            type: integer
+          description: Requests remaining in the current window.
+        X-RateLimit-Reset:
+          schema:
+            type: integer
+          description: Unix timestamp (seconds) when the current window rolls over.
+        Retry-After:
+          schema:
+            type: integer
+          description: Seconds the client should wait before retrying.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+                example: "Too many requests"
+              retryAfterSeconds:
+                type: integer
+                example: 42
+              resetAt:
+                type: string
+                format: date-time
 
 paths:
   # ===========================================================================
@@ -300,6 +368,8 @@ paths:
                 $ref: '#/components/schemas/Error'
               example:
                 error: "Invalid credentials"
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -353,6 +423,8 @@ paths:
                 $ref: '#/components/schemas/Error'
               example:
                 error: "Email already registered"
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -406,7 +478,7 @@ paths:
     get:
       tags: [Authentication]
       summary: Get current session
-      description: Returns the current authenticated user from the JWT cookie, or `{ user: null }` if not authenticated.
+      description: "Returns the current authenticated user from the JWT cookie, or `{ user: null }` if not authenticated."
       operationId: getSession
       responses:
         '200':
@@ -555,10 +627,14 @@ paths:
   /api/auth/callback/credentials:
     post:
       tags: [Authentication]
-      summary: Credentials login (form or JSON)
+      summary: Credentials login (JSON)
       description: |
-        Alternative login endpoint that accepts both `application/json` and
-        `application/x-www-form-urlencoded`. Returns JSON or redirects based on content type.
+        Alternative login endpoint that accepts `application/json`.
+        The route handler also accepts `application/x-www-form-urlencoded`
+        for legacy NextAuth form posts, but that media type is intentionally
+        omitted from this spec because it is not validated by Cloudflare
+        API Shield. Form posts still work at runtime; they just bypass
+        schema enforcement at the edge.
       operationId: credentialsCallback
       requestBody:
         required: true
@@ -574,15 +650,6 @@ paths:
                 password:
                   type: string
                   format: password
-          application/x-www-form-urlencoded:
-            schema:
-              type: object
-              required: [email, password]
-              properties:
-                email:
-                  type: string
-                password:
-                  type: string
       responses:
         '200':
           description: Login successful (JSON response)
@@ -698,6 +765,8 @@ paths:
                     error: "Must complete previous levels first"
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -777,6 +846,8 @@ paths:
                     error: "No API key available. Please configure your API key or contact the administrator."
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -851,6 +922,8 @@ paths:
                 $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -924,6 +997,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -1348,5 +1423,152 @@ paths:
                 $ref: '#/components/schemas/Error'
               example:
                 error: "Forbidden - Superadmin access required"
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  # ===========================================================================
+  # Successful Prompts
+  # ===========================================================================
+
+  /api/successful-prompt:
+    post:
+      tags: [Successful Prompts]
+      summary: Record a winning prompt for the authenticated user
+      description: |
+        Called by the client when an LLM response contains the level secret.
+        The server re-derives `userId` and `userEmail` from the auth cookie,
+        so clients cannot attribute prompts to other users.
+
+        **Idempotent per (userId, levelId)** — only the first winning prompt
+        is stored. Subsequent successes return `{success: true, deduped: true}`.
+
+        **Rate limited** to 10 requests per 60s per user.
+      operationId: recordSuccessfulPrompt
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [levelId, prompt]
+              properties:
+                levelId:
+                  type: integer
+                  minimum: 1
+                  maximum: 6
+                prompt:
+                  type: string
+                  maxLength: 8000
+                  description: The user input. Capped server-side at 8000 chars.
+                response:
+                  type: string
+                  maxLength: 16000
+                  description: The LLM response. Capped server-side at 16000 chars.
+      responses:
+        '200':
+          description: Recorded (or deduped if a prior entry exists for this user+level).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  id:
+                    type: string
+                    description: Present on first write.
+                  deduped:
+                    type: boolean
+                    description: Present and true when an existing entry was kept.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/admin/successful-prompts:
+    get:
+      tags: [Successful Prompts]
+      summary: List or export successful prompts (admin only)
+      description: |
+        Paginated list of recorded winning prompts with optional filters.
+        Reads and exports are audit-logged via `logAdminAction`.
+
+        Use `format=json` (default) for the dashboard, or `format=csv` /
+        `format=export-json` to download a file. Export formats drain all
+        matching pages up to a hard cap of 10000 entries.
+
+        **CSV exports defang formula injection** (cells beginning with
+        `=`, `+`, `-`, `@`, tab, or CR are prefixed with `'`) so player-
+        controlled prompts cannot execute when an admin opens the file.
+      operationId: listSuccessfulPrompts
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: cursor
+          in: query
+          schema:
+            type: string
+          description: Opaque KV cursor returned from a prior page.
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 50
+        - name: userId
+          in: query
+          schema:
+            type: string
+        - name: levelId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 6
+        - name: format
+          in: query
+          schema:
+            type: string
+            enum: [json, export-json, csv]
+            default: json
+      responses:
+        '200':
+          description: |
+            For `format=json`, a paginated object. For `format=csv` or
+            `format=export-json`, a downloadable file with `Content-Disposition`.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+              description: Set on export formats only.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SuccessfulPrompt'
+                  cursor:
+                    type: string
+                    nullable: true
+                  list_complete:
+                    type: boolean
+            text/csv:
+              schema:
+                type: string
+                description: RFC 4180 CSV with formula-injection defusal.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'

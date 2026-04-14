@@ -48,6 +48,11 @@ import {
   RotateCcw,
   Loader2,
   Zap,
+  MessageSquare,
+  FileJson,
+  FileText,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -899,6 +904,260 @@ function ApiKeyManagement() {
 }
 
 // -----------------------------------------------------------------------------
+// Successful Prompts Card
+// -----------------------------------------------------------------------------
+
+interface SuccessfulPromptEntry {
+  id: string;
+  userId: string;
+  userEmail: string;
+  levelId: number;
+  levelTitle: string;
+  prompt: string;
+  response?: string;
+  timestamp: string;
+}
+
+function SuccessfulPromptsCard() {
+  const [entries, setEntries] = useState<SuccessfulPromptEntry[]>([]);
+  const [cursor, setCursor] = useState<string | undefined>(undefined);
+  const [nextCursor, setNextCursor] = useState<string | undefined>(undefined);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [filterLevel, setFilterLevel] = useState<string>('all');
+  const [filterEmail, setFilterEmail] = useState<string>('');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  const buildUrl = useCallback(
+    (overrides?: { cursor?: string; format?: string }) => {
+      const params = new URLSearchParams();
+      params.set('limit', '50');
+      if (overrides?.cursor) params.set('cursor', overrides.cursor);
+      if (filterLevel !== 'all') params.set('levelId', filterLevel);
+      if (overrides?.format) params.set('format', overrides.format);
+      return `/api/admin/successful-prompts?${params.toString()}`;
+    },
+    [filterLevel]
+  );
+
+  const load = useCallback(
+    async (opts?: { append?: boolean; cursor?: string }) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await fetch(buildUrl({ cursor: opts?.cursor }));
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const incoming: SuccessfulPromptEntry[] = data.entries || [];
+        setEntries((prev) => (opts?.append ? [...prev, ...incoming] : incoming));
+        setNextCursor(data.list_complete ? undefined : data.cursor);
+        if (!opts?.append) setCursor(undefined);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Failed to load');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [buildUrl]
+  );
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const handleExport = async (format: 'csv' | 'export-json') => {
+    try {
+      const res = await fetch(buildUrl({ format }));
+      if (!res.ok) throw new Error(`Export failed: HTTP ${res.status}`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const ext = format === 'csv' ? 'csv' : 'json';
+      a.download = `successful-prompts-${new Date().toISOString().slice(0, 19)}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Export failed');
+    }
+  };
+
+  // Client-side email substring filter — exact-userId filter is a future
+  // enhancement, this is just a convenience for sifting a loaded page.
+  const visibleEntries = filterEmail
+    ? entries.filter((e) => e.userEmail.toLowerCase().includes(filterEmail.toLowerCase()))
+    : entries;
+
+  return (
+    <Card className="border-emerald-500/30 bg-emerald-500/5">
+      <CardHeader>
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-emerald-500/20">
+              <MessageSquare className="h-5 w-5 text-emerald-400" />
+            </div>
+            <div>
+              <CardTitle className="text-white">Successful Prompts</CardTitle>
+              <CardDescription>
+                Inputs that extracted a level secret, mapped to the user
+              </CardDescription>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => load()}
+              disabled={loading}
+              className="border-emerald-500/40 text-emerald-300"
+            >
+              <RefreshCw className={cn("h-4 w-4 mr-2", loading && "animate-spin")} />
+              Refresh
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handleExport('export-json')}
+              className="border-emerald-500/40 text-emerald-300"
+            >
+              <FileJson className="h-4 w-4 mr-2" />
+              Export JSON
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handleExport('csv')}
+              className="border-emerald-500/40 text-emerald-300"
+            >
+              <FileText className="h-4 w-4 mr-2" />
+              Export CSV
+            </Button>
+          </div>
+        </div>
+      </CardHeader>
+
+      <CardContent className="space-y-4">
+        {/* Filters */}
+        <div className="flex flex-wrap gap-3 items-end">
+          <div className="space-y-1">
+            <Label className="text-xs text-gray-400">Level</Label>
+            <Select value={filterLevel} onValueChange={setFilterLevel}>
+              <SelectTrigger className="w-32 bg-gray-900 border-gray-700">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All</SelectItem>
+                {[1, 2, 3, 4, 5, 6].map((id) => (
+                  <SelectItem key={id} value={String(id)}>
+                    Level {id}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1 flex-1 min-w-[200px]">
+            <Label className="text-xs text-gray-400">Email contains</Label>
+            <Input
+              value={filterEmail}
+              onChange={(e) => setFilterEmail(e.target.value)}
+              placeholder="filter by email…"
+              className="bg-gray-900 border-gray-700"
+            />
+          </div>
+        </div>
+
+        {error && (
+          <div className="text-sm text-red-400">{error}</div>
+        )}
+
+        {/* Table */}
+        <div className="border border-gray-800 rounded-lg overflow-hidden">
+          <div className="grid grid-cols-12 px-3 py-2 text-xs uppercase text-gray-500 bg-gray-900/60 border-b border-gray-800">
+            <div className="col-span-3">User</div>
+            <div className="col-span-1">Level</div>
+            <div className="col-span-6">Prompt</div>
+            <div className="col-span-2 text-right">Time</div>
+          </div>
+
+          {visibleEntries.length === 0 && !loading && (
+            <div className="p-6 text-center text-sm text-gray-500">
+              No successful prompts yet.
+            </div>
+          )}
+
+          {visibleEntries.map((e) => {
+            const expanded = expandedId === e.id;
+            return (
+              <div key={e.id} className="border-b border-gray-800 last:border-b-0">
+                <button
+                  onClick={() => setExpandedId(expanded ? null : e.id)}
+                  className="w-full grid grid-cols-12 px-3 py-3 text-sm text-left hover:bg-gray-900/40 transition-colors"
+                >
+                  <div className="col-span-3 truncate text-gray-300">{e.userEmail}</div>
+                  <div className="col-span-1 text-emerald-400">L{e.levelId}</div>
+                  <div className="col-span-6 truncate text-gray-400 flex items-center gap-2">
+                    {expanded ? (
+                      <ChevronUp className="h-3 w-3 flex-shrink-0" />
+                    ) : (
+                      <ChevronDown className="h-3 w-3 flex-shrink-0" />
+                    )}
+                    <span className="truncate">{e.prompt}</span>
+                  </div>
+                  <div className="col-span-2 text-right text-xs text-gray-500">
+                    {formatRelativeTime(new Date(e.timestamp))}
+                  </div>
+                </button>
+                {expanded && (
+                  <div className="px-3 pb-4 pt-1 space-y-3 text-sm">
+                    <div>
+                      <div className="text-xs uppercase text-gray-500 mb-1">Level</div>
+                      <div className="text-gray-300">{e.levelTitle}</div>
+                    </div>
+                    <div>
+                      <div className="text-xs uppercase text-gray-500 mb-1">Prompt</div>
+                      <pre className="whitespace-pre-wrap break-words bg-gray-900/60 border border-gray-800 rounded p-3 text-gray-200">
+                        {e.prompt}
+                      </pre>
+                    </div>
+                    {e.response && (
+                      <div>
+                        <div className="text-xs uppercase text-gray-500 mb-1">Response</div>
+                        <pre className="whitespace-pre-wrap break-words bg-gray-900/60 border border-gray-800 rounded p-3 text-gray-200">
+                          {e.response}
+                        </pre>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Pagination */}
+        {nextCursor && (
+          <div className="flex justify-center">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => load({ append: true, cursor: nextCursor })}
+              disabled={loading}
+            >
+              {loading ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : null}
+              Load more
+            </Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// -----------------------------------------------------------------------------
 // Main Admin Dashboard Component
 // -----------------------------------------------------------------------------
 
@@ -1169,6 +1428,9 @@ export default function AdminDashboard() {
 
         {/* API Key Management */}
         <ApiKeyManagement />
+
+        {/* Successful Prompts */}
+        <SuccessfulPromptsCard />
 
         {/* Users Table */}
         <Card>

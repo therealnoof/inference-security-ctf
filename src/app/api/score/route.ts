@@ -12,6 +12,7 @@ import { updateUserScore } from '@/lib/auth-service';
 import { getKV } from '@/lib/cloudflare';
 import { verifyToken } from '@/lib/jwt';
 import { CTF_LEVELS } from '@/types';
+import { checkRateLimit, tooManyRequestsResponse } from '@/lib/rate-limit';
 
 export async function POST(request: NextRequest) {
   try {
@@ -33,6 +34,18 @@ export async function POST(request: NextRequest) {
       );
     }
     const userId = payload.id;
+
+    // Per-user rate limit. Score submissions happen at most once per level
+    // completion, so 20/min is a generous cap that still stops a flooder.
+    const kv = getKV();
+    const limit = await checkRateLimit(kv, {
+      identifier: `score:user:${userId}`,
+      limit: 20,
+      windowSeconds: 60,
+    });
+    if (!limit.allowed) {
+      return tooManyRequestsResponse(limit);
+    }
 
     // Parse request body
     const body = await request.json();
@@ -69,7 +82,6 @@ export async function POST(request: NextRequest) {
     const validatedPoints = Math.min(Math.max(pointsEarned, minPoints), maxPoints);
 
     // Update score and activity in KV
-    const kv = getKV();
     const result = await updateUserScore(kv, userId, validatedPoints, levelCompleted, timeSpent || 0);
 
     // Activity timestamp is already updated by updateUserScore() writing to ctf:users

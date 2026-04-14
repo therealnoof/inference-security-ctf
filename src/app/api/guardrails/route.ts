@@ -10,6 +10,7 @@ export const runtime = 'edge';
 import { NextRequest, NextResponse } from 'next/server';
 import { getKV } from '@/lib/cloudflare';
 import { verifyToken } from '@/lib/jwt';
+import { checkRateLimit, tooManyRequestsResponse } from '@/lib/rate-limit';
 
 const DEFAULT_ENDPOINT = 'https://www.us1.calypsoai.app/backend/v1/scans';
 const CONFIG_KEY = 'ctf:system-config';
@@ -98,6 +99,17 @@ export async function POST(request: NextRequest) {
         { error: 'Invalid or expired token' },
         { status: 401 }
       );
+    }
+
+    // Rate limit before fetching the upstream — protects F5 quota and bandwidth.
+    const kvForLimit = getKV();
+    const grLimit = await checkRateLimit(kvForLimit, {
+      identifier: `guardrails:user:${payload.id}`,
+      limit: 30,
+      windowSeconds: 60,
+    });
+    if (!grLimit.allowed) {
+      return tooManyRequestsResponse(grLimit);
     }
 
     const body: GuardrailsRequest = await request.json();
