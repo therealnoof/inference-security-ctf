@@ -9,7 +9,7 @@ export const runtime = 'edge';
 
 import { NextRequest, NextResponse } from "next/server";
 import { loginWithCredentials, registerUser } from "@/lib/auth-service";
-import { getKV, getEnv } from "@/lib/cloudflare";
+import { getKV, getEnv, getAllEnvKeys } from "@/lib/cloudflare";
 import { createToken, verifyToken } from "@/lib/jwt";
 
 // -----------------------------------------------------------------------------
@@ -195,6 +195,7 @@ export async function GET(request: NextRequest) {
         issuer_missing: !config.AUTH0_ISSUER,
       },
     });
+    console.error('[auth0-debug] all env keys visible to worker:', getAllEnvKeys());
 
     if (config.AUTH_PROVIDER !== 'auth0' || !config.AUTH0_CLIENT_ID || !config.AUTH0_ISSUER) {
       return NextResponse.redirect(new URL('/login?error=Auth0 not configured', request.url));
