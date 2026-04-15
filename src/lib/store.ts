@@ -73,6 +73,8 @@ interface CTFStore {
     hasGuardrailsKey?: boolean;
     // Whether the admin has exposed the guardrails toggle to players
     guardrailsVisible?: boolean;
+    // Whether the admin has enabled server-side guardrails enforcement on level 6
+    guardrailsLevel6Enforced?: boolean;
   } | null;
   systemConfigLoaded: boolean;
   setSystemConfig: (config: CTFStore['systemConfig']) => void;
@@ -242,6 +244,7 @@ export const useCTFStore = create<CTFStore>()(
                 hasXaiKey: data.hasXaiKey,
                 hasGuardrailsKey: data.hasGuardrailsKey,
                 guardrailsVisible: !!data.guardrailsVisible,
+                guardrailsLevel6Enforced: !!data.guardrailsLevel6Enforced,
               },
               systemConfigLoaded: true,
             });

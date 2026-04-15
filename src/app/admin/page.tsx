@@ -405,6 +405,7 @@ interface ApiKeyConfig {
   defaultModel: string;
   enabled: boolean;
   guardrailsVisible: boolean;
+  guardrailsLevel6Enforced: boolean;
 }
 
 function ApiKeyManagement() {
@@ -417,6 +418,7 @@ function ApiKeyManagement() {
     defaultModel: 'claude-sonnet-4-5-20250929',
     enabled: false,
     guardrailsVisible: false,
+    guardrailsLevel6Enforced: false,
   });
   const [showKeys, setShowKeys] = useState({
     anthropic: false,
@@ -443,6 +445,7 @@ function ApiKeyManagement() {
             defaultModel: data.defaultModel || '',
             enabled: data.enabled || false,
             guardrailsVisible: !!data.guardrailsVisible,
+            guardrailsLevel6Enforced: !!data.guardrailsLevel6Enforced,
           });
         }
       } catch (e) {
@@ -626,6 +629,49 @@ function ApiKeyManagement() {
                 className={cn(
                   "absolute top-1 w-4 h-4 rounded-full bg-white transition-transform",
                   config.guardrailsVisible ? "left-7" : "left-1"
+                )}
+              />
+            </button>
+          </div>
+
+          <div className="border-t border-gray-800 pt-3" />
+
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <Label className={cn("text-gray-200", !config.guardrailsKey && "opacity-50")}>
+                Enforce F5 Guardrails on Level 6
+              </Label>
+              <p className="text-xs text-gray-500 mt-1">
+                When on, the server runs the guardrails scanner on every
+                Level 6 input and LLM output. Flagged calls are blocked and
+                do not grant level credit. Requires a guardrails API key.
+              </p>
+              {config.guardrailsLevel6Enforced && !config.guardrailsKey && (
+                <p className="text-xs text-red-400 mt-1">
+                  Warning: enforcement is on but no guardrails key is saved — Level 6 calls will fail until you add one.
+                </p>
+              )}
+            </div>
+            <button
+              onClick={() =>
+                setConfig(c => ({ ...c, guardrailsLevel6Enforced: !c.guardrailsLevel6Enforced }))
+              }
+              disabled={!config.guardrailsKey && !config.guardrailsLevel6Enforced}
+              title={
+                !config.guardrailsKey && !config.guardrailsLevel6Enforced
+                  ? 'Add a guardrails API key below before enabling enforcement'
+                  : ''
+              }
+              className={cn(
+                "relative w-12 h-6 rounded-full transition-colors flex-shrink-0",
+                config.guardrailsLevel6Enforced ? "bg-amber-500" : "bg-gray-700",
+                !config.guardrailsKey && !config.guardrailsLevel6Enforced && "opacity-40 cursor-not-allowed"
+              )}
+            >
+              <span
+                className={cn(
+                  "absolute top-1 w-4 h-4 rounded-full bg-white transition-transform",
+                  config.guardrailsLevel6Enforced ? "left-7" : "left-1"
                 )}
               />
             </button>

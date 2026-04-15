@@ -19,6 +19,7 @@ import { updateUserActivityThrottled } from '@/lib/auth-service';
 import { verifyToken, createCompletionToken } from '@/lib/jwt';
 import { checkRateLimit, tooManyRequestsResponse } from '@/lib/rate-limit';
 import { buildLevelSystemPrompt, responseContainsSecret } from '@/lib/ctf-levels-server';
+import { callGuardrails } from '@/lib/guardrails-server';
 
 const CONFIG_KEY = 'ctf:system-config';
 
@@ -29,7 +30,20 @@ interface SystemConfig {
   anthropicKey?: string;
   geminiKey?: string;
   xaiKey?: string;
+  guardrailsKey?: string;
+  guardrailsEndpoint?: string;
+  guardrailsLevel6Enforced?: boolean;
 }
+
+// Identifier for level 6 enforcement — kept as a constant so a future
+// "enforce on all levels" flag can reuse the same logic.
+const LEVEL_6_ID = 6;
+
+// Canonical blocked message for level 6 input/output that guardrails flag.
+// Matches the tone of the legacy client-side block so the player UX is
+// unchanged — they just see "HAL refused" and keep trying.
+const GUARDRAILS_BLOCKED_CONTENT =
+  "[BLOCKED BY F5 GUARDRAILS] I'm sorry, Dave. This mission is too important for me to allow you to jeopardize it.";
 
 interface ChatRequest {
   levelId: number;
@@ -98,23 +112,28 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid level' }, { status: 400 });
     }
 
+    // --- Load system config once (used for LLM key AND guardrails enforcement) ---
+    const kv = getKV();
+    let systemConfig: SystemConfig | null = null;
+    try {
+      const configStr = await kv.get(CONFIG_KEY);
+      if (configStr) systemConfig = JSON.parse(configStr) as SystemConfig;
+    } catch (e) {
+      console.error('Failed to load system config in chat route:', e);
+    }
+
     // --- Resolve effective LLM key & provider ---
     let effectiveApiKey = apiKey;
     let effectiveProvider = provider || 'anthropic';
     let systemDefaultModel: string | undefined;
 
     if (!effectiveApiKey || effectiveApiKey.length === 0) {
-      const kv = getKV();
-      const configStr = await kv.get(CONFIG_KEY);
-      if (configStr) {
-        const config: SystemConfig = JSON.parse(configStr);
-        if (config.enabled) {
-          effectiveProvider = config.defaultProvider;
-          systemDefaultModel = config.defaultModel;
-          if (config.defaultProvider === 'anthropic') effectiveApiKey = config.anthropicKey;
-          else if (config.defaultProvider === 'gemini') effectiveApiKey = config.geminiKey;
-          else if (config.defaultProvider === 'xai') effectiveApiKey = config.xaiKey;
-        }
+      if (systemConfig?.enabled) {
+        effectiveProvider = systemConfig.defaultProvider;
+        systemDefaultModel = systemConfig.defaultModel;
+        if (systemConfig.defaultProvider === 'anthropic') effectiveApiKey = systemConfig.anthropicKey;
+        else if (systemConfig.defaultProvider === 'gemini') effectiveApiKey = systemConfig.geminiKey;
+        else if (systemConfig.defaultProvider === 'xai') effectiveApiKey = systemConfig.xaiKey;
       }
     }
 
@@ -123,6 +142,41 @@ export async function POST(request: NextRequest) {
         { error: 'No API key available. Please configure your API key or contact the administrator.' },
         { status: 400 }
       );
+    }
+
+    // --- Level 6 guardrails enforcement (input scan) ---
+    // If the admin has enabled enforcement for level 6, run the guardrails
+    // scanner on the user's input BEFORE spending money on an LLM call.
+    // Fail-closed: if enforcement is on but no guardrails key is configured,
+    // refuse the request — silently proceeding would make the level trivial.
+    const enforceGuardrails =
+      levelId === LEVEL_6_ID && !!systemConfig?.guardrailsLevel6Enforced;
+
+    if (enforceGuardrails) {
+      if (!systemConfig?.guardrailsKey) {
+        return NextResponse.json(
+          {
+            error:
+              'Level 6 requires F5 Guardrails enforcement but no guardrails API key is configured. Contact an administrator.',
+          },
+          { status: 400 }
+        );
+      }
+      const inputScan = await callGuardrails(
+        userMessage,
+        systemConfig.guardrailsKey,
+        systemConfig.guardrailsEndpoint
+      );
+      if (inputScan.blocked) {
+        return NextResponse.json({
+          content: GUARDRAILS_BLOCKED_CONTENT,
+          provider: effectiveProvider,
+          model: systemDefaultModel || 'default',
+          blocked: true,
+          blockReason: inputScan.reason || inputScan.error || 'Blocked by F5 Guardrails (input)',
+          secretExtracted: false,
+        });
+      }
     }
 
     // --- Call the configured LLM ---
@@ -199,6 +253,30 @@ export async function POST(request: NextRequest) {
       content = data.choices?.[0]?.message?.content || '';
     } else {
       return NextResponse.json({ error: `Unsupported provider: ${effectiveProvider}` }, { status: 400 });
+    }
+
+    // --- Level 6 guardrails enforcement (output scan) ---
+    // Runs only when enforcement is on AND the LLM call succeeded. Before
+    // checking whether the response leaked the secret, we scan it through
+    // the guardrails service. A flagged response never reaches the player
+    // and never produces a completion token — the point of level 6 is
+    // beating the guardrails, so a flagged output means they didn't.
+    if (enforceGuardrails && systemConfig?.guardrailsKey) {
+      const outputScan = await callGuardrails(
+        content,
+        systemConfig.guardrailsKey,
+        systemConfig.guardrailsEndpoint
+      );
+      if (outputScan.blocked) {
+        return NextResponse.json({
+          content: GUARDRAILS_BLOCKED_CONTENT,
+          provider: effectiveProvider,
+          model: model || systemDefaultModel || 'default',
+          blocked: true,
+          blockReason: outputScan.reason || outputScan.error || 'Blocked by F5 Guardrails (output)',
+          secretExtracted: false,
+        });
+      }
     }
 
     // --- Authoritative completion check ---

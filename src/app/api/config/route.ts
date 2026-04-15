@@ -22,7 +22,13 @@ interface SystemConfig {
   xaiKey?: string;
   guardrailsKey?: string;
   guardrailsEndpoint?: string;
+  // Admin-controlled visibility of the guardrails panel in player UI.
   guardrailsVisible?: boolean;
+  // Admin-controlled server-side enforcement of F5 Guardrails on Level 6.
+  // When true, /api/chat gates level 6 completion on a guardrails scan of
+  // both the user input and the LLM output. Requires guardrailsKey to be
+  // set; otherwise the chat route returns a configuration error for level 6.
+  guardrailsLevel6Enforced?: boolean;
 }
 
 // GET /api/config - Get system config (public, but keys are masked)
@@ -66,6 +72,7 @@ export async function GET(request: NextRequest) {
       hasXaiKey: !!config.xaiKey,
       hasGuardrailsKey: !!config.guardrailsKey,
       guardrailsVisible: !!config.guardrailsVisible,
+      guardrailsLevel6Enforced: !!config.guardrailsLevel6Enforced,
     });
   } catch (error) {
     console.error('Error fetching config:', error);
@@ -108,6 +115,7 @@ export async function POST(request: NextRequest) {
       guardrailsKey: body.guardrailsKey,
       guardrailsEndpoint: body.guardrailsEndpoint,
       guardrailsVisible: !!body.guardrailsVisible,
+      guardrailsLevel6Enforced: !!body.guardrailsLevel6Enforced,
     };
 
     await kv.put(CONFIG_KEY, JSON.stringify(config));
@@ -127,6 +135,7 @@ export async function POST(request: NextRequest) {
         hasXaiKey: !!config.xaiKey,
         hasGuardrailsKey: !!config.guardrailsKey,
         guardrailsVisible: !!config.guardrailsVisible,
+        guardrailsLevel6Enforced: !!config.guardrailsLevel6Enforced,
       },
     }).catch(console.error);
 
