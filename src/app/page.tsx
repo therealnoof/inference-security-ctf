@@ -274,6 +274,7 @@ export default function Home() {
   const isConfigured = useIsLLMConfigured();
   const isGuardrailsConfigured = useIsGuardrailsConfigured();
   const systemConfigLoaded = useCTFStore((state) => state.systemConfigLoaded);
+  const isAdmin = session?.user?.role === 'admin' || session?.user?.role === 'superadmin';
 
   // Local state
   const [input, setInput] = useState("");
@@ -771,7 +772,10 @@ export default function Home() {
               </CardHeader>
             </Card>
 
-            {/* API Key Warning - only show after config has loaded */}
+            {/* System Not Ready Banner — shown when no LLM backend is available.
+                Message is role-aware: players see a neutral "system offline"
+                note (they can't fix it), admins see a pointer to the admin
+                panel where they configure the system keys. */}
             {systemConfigLoaded && !isConfigured && (
               <Card
                 className="border"
@@ -780,18 +784,32 @@ export default function Home() {
                 <CardContent className="flex items-center gap-3 p-4">
                   <AlertTriangle className="h-5 w-5 text-yellow-500" />
                   <div className="flex-1">
-                    <p className="font-medium text-yellow-400">API Key Required</p>
-                    <p className="text-sm text-gray-400">
-                      Configure your LLM API key in settings to begin your mission.
-                    </p>
+                    {isAdmin ? (
+                      <>
+                        <p className="font-medium text-yellow-400">System LLM Keys Not Configured</p>
+                        <p className="text-sm text-gray-400">
+                          Configure an LLM provider in the admin panel before players can run level chats.
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="font-medium text-yellow-400">Mission Systems Offline</p>
+                        <p className="text-sm text-gray-400">
+                          HAL 9000 is temporarily unavailable. Please wait or contact an event administrator.
+                        </p>
+                      </>
+                    )}
                   </div>
-                  <Button
-                    onClick={() => setSettingsOpen(true)}
-                    style={{ background: colors.halRed }}
-                    className="hover:opacity-90"
-                  >
-                    Open Settings
-                  </Button>
+                  {isAdmin && (
+                    <Link href="/admin">
+                      <Button
+                        style={{ background: colors.halRed }}
+                        className="hover:opacity-90"
+                      >
+                        Open Admin Panel
+                      </Button>
+                    </Link>
+                  )}
                 </CardContent>
               </Card>
             )}
