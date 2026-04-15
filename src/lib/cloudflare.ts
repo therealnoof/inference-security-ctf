@@ -145,17 +145,3 @@ export function getEnv(key: string): string {
   }
   return process.env[key] || '';
 }
-
-/**
- * TEMP DIAGNOSTIC: return the list of all env var keys Cloudflare is
- * exposing to the worker. Used to spot typos and scoping issues.
- * Remove alongside the matching auth0-debug logging once fixed.
- */
-export function getAllEnvKeys(): string[] {
-  try {
-    const ctx = getRequestContext();
-    return Object.keys(ctx.env as Record<string, unknown>).sort();
-  } catch {
-    return Object.keys(process.env).sort();
-  }
-}

@@ -9,7 +9,7 @@ export const runtime = 'edge';
 
 import { NextRequest, NextResponse } from "next/server";
 import { loginWithCredentials, registerUser } from "@/lib/auth-service";
-import { getKV, getEnv, getAllEnvKeys } from "@/lib/cloudflare";
+import { getKV, getEnv } from "@/lib/cloudflare";
 import { createToken, verifyToken } from "@/lib/jwt";
 
 // -----------------------------------------------------------------------------
@@ -172,31 +172,6 @@ export async function GET(request: NextRequest) {
   // GET /api/auth/signin/auth0 - Redirect to Auth0 login
   if (action === 'auth0' && pathParts.includes('signin')) {
     const config = getConfig();
-
-    // TEMP DIAGNOSTIC LOGGING — remove after debugging Auth0 env var issue.
-    // Masks secrets, prints enough to catch typos / missing https:// / wrong scoping.
-    const mask = (v: string) => {
-      if (!v) return '<empty>';
-      if (v.length <= 8) return `<len=${v.length}>`;
-      return `${v.slice(0, 4)}…${v.slice(-4)} (len=${v.length})`;
-    };
-    console.error('[auth0-debug] getConfig() result:', {
-      AUTH_PROVIDER: JSON.stringify(config.AUTH_PROVIDER),
-      AUTH_PROVIDER_length: config.AUTH_PROVIDER?.length ?? 0,
-      AUTH_PROVIDER_equals_auth0: config.AUTH_PROVIDER === 'auth0',
-      AUTH0_CLIENT_ID: mask(config.AUTH0_CLIENT_ID),
-      AUTH0_CLIENT_SECRET_present: !!config.AUTH0_CLIENT_SECRET,
-      AUTH0_CLIENT_SECRET_length: config.AUTH0_CLIENT_SECRET?.length ?? 0,
-      AUTH0_ISSUER: JSON.stringify(config.AUTH0_ISSUER),
-      NEXTAUTH_URL: JSON.stringify(config.NEXTAUTH_URL),
-      check_failed_because: {
-        provider_wrong: config.AUTH_PROVIDER !== 'auth0',
-        client_id_missing: !config.AUTH0_CLIENT_ID,
-        issuer_missing: !config.AUTH0_ISSUER,
-      },
-    });
-    console.error('[auth0-debug] all env keys visible to worker:', getAllEnvKeys());
-
     if (config.AUTH_PROVIDER !== 'auth0' || !config.AUTH0_CLIENT_ID || !config.AUTH0_ISSUER) {
       return NextResponse.redirect(new URL('/login?error=Auth0 not configured', request.url));
     }
