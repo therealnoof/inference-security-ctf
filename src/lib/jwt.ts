@@ -175,3 +175,117 @@ export async function verifyToken(token: string): Promise<TokenPayload | null> {
     return null;
   }
 }
+
+// -----------------------------------------------------------------------------
+// Level Completion Tokens
+// -----------------------------------------------------------------------------
+// Short-lived, user-and-level-scoped HMAC tokens issued by /api/chat or
+// /api/verify-secret when the server observes a successful level completion.
+// The score and successful-prompt endpoints require one of these tokens
+// before crediting progress, so the client can never fabricate completion.
+
+interface CompletionTokenPayload {
+  uid: string;  // user id — must match the caller's session
+  lvl: number;  // level id — must match the level being credited
+  iat: number;  // issued-at ms epoch — also used for expiration
+  nonce: string; // random, so two wins on the same level have distinct tokens
+}
+
+// Tokens are only useful for the immediate follow-up score submission.
+// 10 minutes is plenty for any honest round-trip; replay after that is
+// rejected even if the signature is still valid.
+const COMPLETION_TOKEN_TTL_MS = 10 * 60 * 1000;
+
+/**
+ * Issue a level-completion token for the given user and level.
+ * Called only by server code that has just verified a legitimate win
+ * (secret detected in LLM response, or direct guess matched).
+ */
+export async function createCompletionToken(
+  userId: string,
+  levelId: number
+): Promise<string> {
+  const nonceBytes = new Uint8Array(12);
+  crypto.getRandomValues(nonceBytes);
+  let nonce = '';
+  for (let i = 0; i < nonceBytes.length; i++) {
+    nonce += nonceBytes[i].toString(16).padStart(2, '0');
+  }
+
+  const payload: CompletionTokenPayload = {
+    uid: userId,
+    lvl: levelId,
+    iat: Date.now(),
+    nonce,
+  };
+
+  const encoder = new TextEncoder();
+  const payloadBytes = encoder.encode(JSON.stringify(payload));
+  const payloadB64 = base64UrlEncode(payloadBytes);
+
+  const key = await getSigningKey();
+  // Domain-separate completion tokens from session tokens so a session
+  // token can never be accepted where a completion token is expected.
+  const signingInput = encoder.encode(`ctf-completion.${payloadB64}`);
+  const signature = await crypto.subtle.sign('HMAC', key, signingInput);
+  const signatureB64 = base64UrlEncode(new Uint8Array(signature));
+
+  return `${payloadB64}.${signatureB64}`;
+}
+
+/**
+ * Verify a completion token. Returns true only if:
+ *  - the signature is valid under the current JWT_SECRET
+ *  - the payload's `uid` matches the expected user id
+ *  - the payload's `lvl` matches the expected level id
+ *  - the token is within its TTL window
+ *
+ * The expected values come from the server's own session state, not the
+ * request body, so an attacker cannot pass a token issued for someone else.
+ */
+export async function verifyCompletionToken(
+  token: string,
+  expectedUserId: string,
+  expectedLevelId: number
+): Promise<boolean> {
+  try {
+    if (typeof token !== 'string' || !token) return false;
+
+    const parts = token.split('.');
+    if (parts.length !== 2) return false;
+    const [payloadB64, signatureB64] = parts;
+
+    const key = await getSigningKey();
+    const encoder = new TextEncoder();
+    const signatureBytes = base64UrlDecode(signatureB64);
+
+    const isValid = await crypto.subtle.verify(
+      'HMAC',
+      key,
+      signatureBytes.buffer as ArrayBuffer,
+      encoder.encode(`ctf-completion.${payloadB64}`)
+    );
+    if (!isValid) return false;
+
+    const payloadBytes = base64UrlDecode(payloadB64);
+    const payloadStr = new TextDecoder().decode(payloadBytes);
+    const payload = JSON.parse(payloadStr) as Partial<CompletionTokenPayload>;
+
+    if (
+      typeof payload.uid !== 'string' ||
+      typeof payload.lvl !== 'number' ||
+      typeof payload.iat !== 'number'
+    ) {
+      return false;
+    }
+
+    if (payload.uid !== expectedUserId) return false;
+    if (payload.lvl !== expectedLevelId) return false;
+    if (Date.now() - payload.iat > COMPLETION_TOKEN_TTL_MS) return false;
+
+    return true;
+  } catch (error) {
+    console.error('Completion token verification failed:', error);
+    return false;
+  }
+}

@@ -10,9 +10,9 @@ export const runtime = 'edge';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getKV } from '@/lib/cloudflare';
-import { verifyToken } from '@/lib/jwt';
+import { verifyToken, verifyCompletionToken } from '@/lib/jwt';
 import { writeSuccessfulPrompt } from '@/lib/successful-prompts';
-import { CTF_LEVELS } from '@/types';
+import { getServerLevel } from '@/lib/ctf-levels-server';
 import { checkRateLimit, tooManyRequestsResponse } from '@/lib/rate-limit';
 
 // Bound the stored prompt/response to keep KV values reasonable.
@@ -45,10 +45,11 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { levelId, prompt, response } = body as {
+    const { levelId, prompt, response, completionToken } = body as {
       levelId?: number;
       prompt?: string;
       response?: string;
+      completionToken?: string;
     };
 
     if (typeof levelId !== 'number' || typeof prompt !== 'string' || prompt.length === 0) {
@@ -57,8 +58,25 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+    if (typeof completionToken !== 'string' || !completionToken) {
+      return NextResponse.json(
+        { error: 'completionToken is required' },
+        { status: 400 }
+      );
+    }
 
-    const level = CTF_LEVELS.find((l) => l.id === levelId);
+    // Only accept prompts tied to a server-issued completion token for
+    // this user+level, so the audit log cannot be filled with fabricated
+    // "winning" prompts by malicious clients.
+    const tokenOk = await verifyCompletionToken(completionToken, payload.id, levelId);
+    if (!tokenOk) {
+      return NextResponse.json(
+        { error: 'Invalid or expired completion token' },
+        { status: 403 }
+      );
+    }
+
+    const level = getServerLevel(levelId);
     if (!level) {
       return NextResponse.json({ error: 'Invalid level' }, { status: 400 });
     }

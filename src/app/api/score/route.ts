@@ -1,8 +1,12 @@
 // =============================================================================
 // Score Update API Endpoint
 // =============================================================================
-// Updates user scores in KV when they complete a level.
-// Server-side validation ensures scores cannot be manipulated by clients.
+// Credits a level completion for the authenticated user. Requires a
+// server-signed completion token from either /api/chat (when the LLM leaks
+// the secret) or /api/verify-secret (direct guess), proving the user
+// actually earned the level. The server computes the point value from the
+// level's basePoints and the elapsed time the client reports — the client
+// never gets to set pointsEarned directly.
 // =============================================================================
 
 export const runtime = 'edge';
@@ -10,33 +14,33 @@ export const runtime = 'edge';
 import { NextRequest, NextResponse } from 'next/server';
 import { updateUserScore } from '@/lib/auth-service';
 import { getKV } from '@/lib/cloudflare';
-import { verifyToken } from '@/lib/jwt';
-import { CTF_LEVELS } from '@/types';
+import { verifyToken, verifyCompletionToken } from '@/lib/jwt';
+import { getServerLevel } from '@/lib/ctf-levels-server';
 import { checkRateLimit, tooManyRequestsResponse } from '@/lib/rate-limit';
+
+// Keep the time-bonus calculation close to the old client-side formula
+// so the existing leaderboard math doesn't shift. Capped to the level's
+// basePoints * 1.5 to preserve the prior maximum.
+function computePoints(basePoints: number, timeSpentSeconds: number): number {
+  const timeBonusFactor = Math.max(0, 1 - timeSpentSeconds / 600); // full bonus <0s, none at 10min
+  const bonus = Math.floor(basePoints * 0.5 * timeBonusFactor);
+  return basePoints + bonus;
+}
 
 export async function POST(request: NextRequest) {
   try {
-    // Verify authentication
+    // --- Auth ---
     const token = request.cookies.get('auth-token')?.value;
     if (!token) {
-      return NextResponse.json(
-        { error: 'Not authenticated' },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
-
-    // Verify token with HMAC signature
     const payload = await verifyToken(token);
     if (!payload) {
-      return NextResponse.json(
-        { error: 'Invalid or expired token' },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401 });
     }
     const userId = payload.id;
 
-    // Per-user rate limit. Score submissions happen at most once per level
-    // completion, so 20/min is a generous cap that still stops a flooder.
+    // --- Rate limit ---
     const kv = getKV();
     const limit = await checkRateLimit(kv, {
       identifier: `score:user:${userId}`,
@@ -47,55 +51,53 @@ export async function POST(request: NextRequest) {
       return tooManyRequestsResponse(limit);
     }
 
-    // Parse request body
+    // --- Parse body ---
     const body = await request.json();
-    const { pointsEarned, levelCompleted, timeSpent } = body;
+    const { levelCompleted, timeSpent, completionToken } = body as {
+      levelCompleted?: number;
+      timeSpent?: number;
+      completionToken?: string;
+    };
 
-    if (typeof pointsEarned !== 'number' || typeof levelCompleted !== 'number') {
+    if (typeof levelCompleted !== 'number') {
+      return NextResponse.json({ error: 'levelCompleted is required' }, { status: 400 });
+    }
+    if (typeof completionToken !== 'string' || !completionToken) {
+      return NextResponse.json({ error: 'completionToken is required' }, { status: 400 });
+    }
+
+    // --- Authoritative check: completion token must be a server-issued
+    // proof for THIS user and THIS level. Rejects replay across users and
+    // replay from old sessions. ---
+    const tokenOk = await verifyCompletionToken(completionToken, userId, levelCompleted);
+    if (!tokenOk) {
       return NextResponse.json(
-        { error: 'pointsEarned and levelCompleted are required' },
-        { status: 400 }
+        { error: 'Invalid or expired completion token' },
+        { status: 403 }
       );
     }
 
-    // --- Server-side score validation ---
-    // Look up the level to get its basePoints
-    const level = CTF_LEVELS.find(l => l.id === levelCompleted);
+    const level = getServerLevel(levelCompleted);
     if (!level) {
-      return NextResponse.json(
-        { error: 'Invalid level' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Invalid level' }, { status: 400 });
     }
 
-    // Reject negative or zero scores
-    if (pointsEarned <= 0) {
-      return NextResponse.json(
-        { error: 'Invalid score value' },
-        { status: 400 }
-      );
-    }
+    // Server-computed points — client-supplied timeSpent is bounded, but
+    // even extreme values only shift the bonus within the cap.
+    const boundedTime = typeof timeSpent === 'number' && Number.isFinite(timeSpent)
+      ? Math.max(0, Math.min(timeSpent, 86_400))
+      : 0;
+    const points = computePoints(level.basePoints, boundedTime);
 
-    // Cap points at the maximum possible: basePoints + 50% time bonus
-    const maxPoints = Math.floor(level.basePoints * 1.5);
-    const minPoints = Math.floor(level.basePoints * 0.1);
-    const validatedPoints = Math.min(Math.max(pointsEarned, minPoints), maxPoints);
-
-    // Update score and activity in KV
-    const result = await updateUserScore(kv, userId, validatedPoints, levelCompleted, timeSpent || 0);
-
-    // Activity timestamp is already updated by updateUserScore() writing to ctf:users
+    const result = await updateUserScore(kv, userId, points, levelCompleted, boundedTime);
 
     return NextResponse.json({
       success: result.success,
       alreadyCompleted: result.alreadyCompleted,
-      pointsAwarded: result.alreadyCompleted ? 0 : validatedPoints
+      pointsAwarded: result.alreadyCompleted ? 0 : points,
     });
   } catch (error) {
     console.error('Score update error:', error);
-    return NextResponse.json(
-      { error: 'Failed to update score' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to update score' }, { status: 500 });
   }
 }

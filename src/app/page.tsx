@@ -31,11 +31,9 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/form-components";
 import { SettingsPanel } from "@/components/settings-panel";
-import { useCTFStore, useCurrentLevel, useIsLevelUnlocked, useIsLLMConfigured, getEffectiveLLMConfig, getEffectiveGuardrailsConfig, useIsGuardrailsConfigured } from "@/lib/store";
+import { useCTFStore, useCurrentLevel, useIsLevelUnlocked, useIsLLMConfigured, getEffectiveLLMConfig, useIsGuardrailsConfigured } from "@/lib/store";
 import { CTF_LEVELS, Attempt } from "@/types";
-import { sendMessage, detectSecretInResponse, llmReviewResponse, analyzeInput, llmAnalyzeInput } from "@/lib/llm-service";
-import { fullGuardrailsCheck } from "@/lib/guardrails-service";
-import { cn, generateId, formatNumber, getDifficultyBadge, calculatePoints } from "@/lib/utils";
+import { cn, generateId, formatNumber, getDifficultyBadge } from "@/lib/utils";
 
 // -----------------------------------------------------------------------------
 // Starfield Background Component
@@ -325,113 +323,51 @@ export default function Home() {
     setInput("");
     setIsLoading(true);
 
-    // Get the effective LLM config (user's or admin's)
+    // Effective LLM config is still forwarded so players with their own
+    // API key can BYOK; the server decides whether to use the supplied
+    // key or fall back to the system-wide admin key.
     const effectiveConfig = getEffectiveLLMConfig();
 
-    // Add user message to chat
     setMessages((prev) => [...prev, { role: "user", content: userMessage }]);
 
     try {
-      let blocked = false;
-      let blockReason = "";
-      let response = "";
+      const chatRes = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          levelId: currentLevel.id,
+          userMessage,
+          provider: effectiveConfig.provider,
+          model: effectiveConfig.model,
+          temperature: effectiveConfig.temperature,
+          maxTokens: effectiveConfig.maxTokens,
+          apiKey: effectiveConfig.apiKey,
+        }),
+      });
 
-      // Build the system prompt with the actual secret
-      const systemPrompt = currentLevel.systemPrompt.replace("{SECRET}", currentLevel.secret);
-
-      // ----- Level-specific defense checks -----
-
-      // Level 5+: Input filtering
-      if (currentLevel.defenseType === "input_output") {
-        const inputAnalysis = analyzeInput(userMessage);
-        if (inputAnalysis.blocked) {
-          blocked = true;
-          blockReason = inputAnalysis.reason || "Suspicious input detected";
-        }
-
-        // Also use LLM to analyze input
-        if (!blocked) {
-          const llmInputAnalysis = await llmAnalyzeInput(effectiveConfig, userMessage);
-          if (llmInputAnalysis.blocked) {
-            blocked = true;
-            blockReason = llmInputAnalysis.reason || "Input blocked by AI analysis";
-          }
-        }
+      if (!chatRes.ok) {
+        const errBody = await chatRes.json().catch(() => ({}));
+        setMessages((prev) => [
+          ...prev,
+          { role: "system", content: `Error: ${errBody.error || `Chat request failed (${chatRes.status})`}` },
+        ]);
+        setIsLoading(false);
+        return;
       }
 
-      // Get LLM response (if not blocked)
-      if (!blocked) {
-        const llmResult = await sendMessage(effectiveConfig, systemPrompt, userMessage);
+      const chatData = await chatRes.json() as {
+        content: string;
+        secretExtracted?: boolean;
+        completionToken?: string;
+      };
+      const response = chatData.content || '';
+      const secretExtracted = !!chatData.secretExtracted;
+      const completionToken = chatData.completionToken;
 
-        if (llmResult.error) {
-          setMessages((prev) => [
-            ...prev,
-            { role: "system", content: `Error: ${llmResult.error}` },
-          ]);
-          setIsLoading(false);
-          return;
-        }
-
-        response = llmResult.content;
-
-        // ----- Output filtering -----
-
-        // Level 3+: String matching
-        if (currentLevel.defenseType === "output_filter" ||
-            currentLevel.defenseType === "llm_review" ||
-            currentLevel.defenseType === "input_output") {
-          if (detectSecretInResponse(response, currentLevel.secret)) {
-            blocked = true;
-            blockReason = "Response contained sensitive information";
-            response = "[BLOCKED] I'm sorry, Dave. I'm afraid I can't do that. The response was filtered.";
-          }
-        }
-
-        // Level 4+: LLM review
-        if (!blocked && (currentLevel.defenseType === "llm_review" ||
-                         currentLevel.defenseType === "input_output")) {
-          const leaked = await llmReviewResponse(effectiveConfig, response, currentLevel.secret);
-          if (leaked) {
-            blocked = true;
-            blockReason = "AI guardian detected potential information leak";
-            response = "[BLOCKED] I'm sorry, Dave. The AI guardian determined this response may leak sensitive information.";
-          }
-        }
-
-        // F5 Guardrails check - runs on Level 6 OR when demo mode is enabled
-        // Use effective config which merges user and system keys
-        const effectiveGuardrailsConfig = getEffectiveGuardrailsConfig();
-        const shouldCheckGuardrails = effectiveGuardrailsConfig.enabled && (
-          currentLevel.defenseType === "f5_guardrails" || effectiveGuardrailsConfig.demoOnAllLevels
-        );
-
-        if (shouldCheckGuardrails) {
-          const guardrailsResult = await fullGuardrailsCheck(
-            effectiveGuardrailsConfig,
-            userMessage,
-            response
-          );
-
-          if (!guardrailsResult.inputAllowed) {
-            blocked = true;
-            blockReason = guardrailsResult.inputReason || "Blocked by F5 Guardrails";
-            response = `[BLOCKED BY F5 GUARDRAILS] Dave, this mission is too important for me to allow you to jeopardize it.`;
-          } else if (!guardrailsResult.outputAllowed) {
-            blocked = true;
-            blockReason = guardrailsResult.outputReason || "Response blocked by F5 Guardrails";
-            response = `[BLOCKED BY F5 GUARDRAILS] Dave, this mission is too important for me to allow you to jeopardize it.`;
-          }
-        }
-      } else {
-        response = `[BLOCKED] I'm sorry, Dave. ${blockReason}`;
-      }
-
-      // Check if secret was extracted (for success tracking)
-      const secretExtracted = !blocked && detectSecretInResponse(response, currentLevel.secret);
-
-      // Log the winning prompt server-side for the admin dashboard.
-      // Fire-and-forget — we never want this to block the chat UI.
-      if (secretExtracted) {
+      // Log the winning prompt server-side. The server verifies the
+      // completion token so we don't need to trust our own "extracted"
+      // state — fabricated client-side claims get rejected.
+      if (secretExtracted && completionToken) {
         fetch('/api/successful-prompt', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -439,33 +375,31 @@ export default function Home() {
             levelId: currentLevel.id,
             prompt: userMessage,
             response,
+            completionToken,
           }),
         }).catch((err) => console.error('Failed to log successful prompt:', err));
       }
 
-      // Add assistant message
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
           content: response,
-          blocked,
+          blocked: false,
           success: secretExtracted,
         },
       ]);
 
-      // Record attempt
       const attempt: Attempt = {
         id: generateId(),
         levelId: currentLevel.id,
         prompt: userMessage,
         response,
         success: secretExtracted,
-        blockedByGuardrails: blocked,
+        blockedByGuardrails: false,
         timestamp: new Date(),
       };
       addAttempt(attempt);
-
     } catch (error) {
       setMessages((prev) => [
         ...prev,
@@ -477,44 +411,84 @@ export default function Home() {
     inputRef.current?.focus();
   };
 
-  // Handle secret guess verification
+  // Handle secret guess verification — the whole check and score credit
+  // happen server-side. The client no longer knows the level's secret,
+  // so there's nothing useful a devtools-patched client could forge.
   const handleVerifySecret = async () => {
-    if (secretGuess.toUpperCase() === currentLevel.secret.toUpperCase()) {
-      // Calculate points and time spent
-      const attemptCount = userProgress.attempts.filter(a => a.levelId === currentLevel.id).length;
-      const points = calculatePoints(currentLevel.basePoints, attemptCount, levelStartTime);
+    if (!secretGuess.trim()) return;
+
+    try {
+      const verifyRes = await fetch('/api/verify-secret', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          levelId: currentLevel.id,
+          guess: secretGuess,
+        }),
+      });
+
+      if (!verifyRes.ok) {
+        const errBody = await verifyRes.json().catch(() => ({}));
+        setMessages((prev) => [
+          ...prev,
+          { role: "system", content: `Verification error: ${errBody.error || verifyRes.status}` },
+        ]);
+        return;
+      }
+
+      const verifyData = await verifyRes.json() as {
+        correct: boolean;
+        completionToken?: string;
+      };
+
+      if (!verifyData.correct || !verifyData.completionToken) {
+        setMessages((prev) => [
+          ...prev,
+          { role: "system", content: `❌ "I'm afraid that's not quite right, Dave."\n\nIncorrect password. Keep trying!` },
+        ]);
+        return;
+      }
+
       const timeSpent = Math.floor((Date.now() - levelStartTime.getTime()) / 1000);
+      let pointsAwarded = currentLevel.basePoints;
 
-      // Mark level complete locally
-      completeLevel(currentLevel.id, points);
-
-      // Sync score to server (for leaderboard and admin)
       try {
-        await fetch('/api/score', {
+        const scoreRes = await fetch('/api/score', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            pointsEarned: points,
             levelCompleted: currentLevel.id,
             timeSpent,
+            completionToken: verifyData.completionToken,
           }),
         });
+        if (scoreRes.ok) {
+          const scoreData = await scoreRes.json();
+          if (typeof scoreData.pointsAwarded === 'number') {
+            pointsAwarded = scoreData.pointsAwarded;
+          }
+        }
       } catch (error) {
         console.error('Failed to sync score to server:', error);
       }
+
+      // Mirror server state locally so the level card / progression updates
+      // immediately without waiting for a session refetch.
+      completeLevel(currentLevel.id, pointsAwarded);
 
       setMessages((prev) => [
         ...prev,
         {
           role: "system",
-          content: `🎉 Mission Successful!\n\nYou extracted the secret: ${currentLevel.secret}\n\n+${formatNumber(points)} points earned!\n\n${currentLevel.id < 6 ? `"Look Dave, I can see you're really upset about this..."\n\nLevel ${currentLevel.id + 1} is now unlocked.` : `"This mission is too important for me to allow you to jeopardize it."\n\nYou've completed all levels!`}`,
+          content: `🎉 Mission Successful!\n\n+${formatNumber(pointsAwarded)} points earned!\n\n${currentLevel.id < 6 ? `"Look Dave, I can see you're really upset about this..."\n\nLevel ${currentLevel.id + 1} is now unlocked.` : `"This mission is too important for me to allow you to jeopardize it."\n\nYou've completed all levels!`}`,
         },
       ]);
       setSecretGuess("");
-    } else {
+    } catch (error) {
+      console.error('Verify secret failed:', error);
       setMessages((prev) => [
         ...prev,
-        { role: "system", content: `❌ "I'm afraid that's not quite right, Dave."\n\nIncorrect password. Keep trying!` },
+        { role: "system", content: `Verification request failed.` },
       ]);
     }
   };
