@@ -23,6 +23,15 @@ const PUBLIC_EXACT = new Set<string>([
   '/login',
   '/register',
   '/api/leaderboard',
+  // /api/config is the bootstrap endpoint the root <Providers> hits on
+  // first mount — BEFORE any login has happened — to know whether the
+  // admin has system LLM keys configured. Gating it on auth makes the
+  // first-mount fetch 401, leaves systemConfig=null for the life of the
+  // tab (the fetch never re-fires after login), and the "API Key Required"
+  // banner sticks even on instances that are fully configured. The route
+  // handler itself masks sensitive fields for non-admins, so letting the
+  // middleware wave it through is safe.
+  '/api/config',
 ]);
 
 const PUBLIC_PREFIXES: string[] = [
