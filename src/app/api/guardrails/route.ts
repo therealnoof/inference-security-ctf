@@ -169,12 +169,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Call CalypsoAI API (validated endpoint only).
-    // `redirect: 'error'` prevents the Bearer API key from being forwarded
-    // to any redirect target in case a whitelisted host ever issues a 3xx.
+    // Call CalypsoAI API. The hostname has already been validated against
+    // ALLOWED_GUARDRAILS_HOSTS, so the initial request is safe. We let the
+    // default `redirect: 'follow'` handle 3xx because:
+    //  - CalypsoAI legitimately uses redirects (e.g. trailing-slash
+    //    normalization on some endpoints), and `redirect: 'error'` breaks
+    //    every Test Connection call.
+    //  - The WHATWG fetch spec — which Workers fetch follows — strips the
+    //    `Authorization` header on any cross-origin redirect, so the
+    //    Bearer key cannot leak even if a whitelisted host 3xx'd to an
+    //    attacker-controlled origin.
     const response = await fetch(guardrailsEndpoint, {
       method: 'POST',
-      redirect: 'error',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${apiKey}`,
