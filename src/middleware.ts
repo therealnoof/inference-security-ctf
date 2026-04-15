@@ -1,58 +1,93 @@
 // =============================================================================
-// Middleware - Route Protection (Edge Compatible)
+// Middleware — Route Protection (Edge Compatible)
 // =============================================================================
-// Protects routes that require authentication using HMAC-signed JWT tokens.
-// Redirects unauthenticated users to the login page.
+// Fails closed by default: anything the matcher catches requires a valid
+// HMAC-signed session cookie. The small set of public endpoints (login,
+// register, leaderboard, NextAuth callbacks, the public auth session
+// lookup) are explicitly allowlisted below. This means new routes added
+// under /api/* or new pages added to /app inherit authentication for free
+// — a future contributor can't silently ship a public endpoint by
+// forgetting a per-route verifyToken() check.
 // =============================================================================
 
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { verifyToken } from "@/lib/jwt";
 
+// -----------------------------------------------------------------------------
+// Public allowlist
+// -----------------------------------------------------------------------------
+// Exact-match paths and path prefixes that may be hit without a session.
+// Keep this list short and audit it carefully when adding entries.
+const PUBLIC_EXACT = new Set<string>([
+  '/login',
+  '/register',
+  '/api/leaderboard',
+]);
+
+const PUBLIC_PREFIXES: string[] = [
+  // Auth endpoints need to be reachable without an existing session
+  // (login, register, Auth0 signin/callback, session lookup, etc.).
+  '/api/auth/',
+];
+
+function isPublicPath(path: string): boolean {
+  if (PUBLIC_EXACT.has(path)) return true;
+  for (const prefix of PUBLIC_PREFIXES) {
+    if (path.startsWith(prefix)) return true;
+  }
+  return false;
+}
+
 export default async function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;
 
-  // Get auth token from cookie
+  if (isPublicPath(path)) {
+    return NextResponse.next();
+  }
+
   const token = req.cookies.get('auth-token')?.value;
   const user = token ? await verifyToken(token) : null;
 
-  // If not authenticated, redirect to login
   if (!user) {
-    return NextResponse.redirect(new URL("/login", req.url));
+    // For API calls, surface a real 401 instead of redirecting to /login —
+    // redirects are unhelpful to XHR/fetch clients and can be misread as
+    // "endpoint responded 200 with HTML" by buggy error handlers.
+    if (path.startsWith('/api/')) {
+      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    }
+    return NextResponse.redirect(new URL('/login', req.url));
   }
 
-  // Check if user is trying to access admin routes
-  if (path.startsWith("/admin")) {
-    // Only allow admin and superadmin roles
-    if (user.role !== "admin" && user.role !== "superadmin") {
-      return NextResponse.redirect(new URL("/", req.url));
+  // /admin/* and /api/admin/* require at least the admin role.
+  if (path.startsWith('/admin') || path.startsWith('/api/admin')) {
+    if (user.role !== 'admin' && user.role !== 'superadmin') {
+      if (path.startsWith('/api/')) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+      return NextResponse.redirect(new URL('/', req.url));
     }
   }
 
   return NextResponse.next();
 }
 
-// =============================================================================
+// -----------------------------------------------------------------------------
 // Route Matching Configuration
-// =============================================================================
-// Specify which routes should be protected by this middleware.
-// Routes not listed here will be publicly accessible.
-// =============================================================================
+// -----------------------------------------------------------------------------
+// Protect:
+//   - The main game page ("/")
+//   - All /admin/* pages
+//   - All /api/* routes (the PUBLIC_EXACT / PUBLIC_PREFIXES allowlist
+//     above lets specific public endpoints through)
+//
+// Excluded by Next.js implicitly: /_next/*, /favicon.ico, and any static
+// asset served from /public. Those don't need middleware protection.
 
 export const config = {
   matcher: [
-    // Protect the main game page
-    "/",
-    // Protect admin routes
-    "/admin/:path*",
-    // Protect API routes (except auth)
-    "/api/admin/:path*",
-    // Don't protect these routes:
-    // - /login
-    // - /register
-    // - /api/auth (NextAuth routes)
-    // - /api/leaderboard (public)
-    // - /_next (Next.js internals)
-    // - /favicon.ico, /images, etc.
+    '/',
+    '/admin/:path*',
+    '/api/:path*',
   ],
 };

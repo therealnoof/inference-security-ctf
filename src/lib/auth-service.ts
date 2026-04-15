@@ -146,8 +146,12 @@ async function saveUsers(kv: KVNamespace, users: User[]): Promise<void> {
   }
 }
 
-// SHA-256 hash format: 64 lowercase hex characters.
-const HASH_PATTERN = /^[a-f0-9]{64}$/;
+// Password-at-rest formats we recognize:
+//   pbkdf2$<iter>$<saltB64>$<hashB64>  — current format (PBKDF2-SHA256, per-user salt)
+//   64 hex chars                        — legacy SHA-256 (auto-upgraded on next login)
+//   anything else                       — plaintext (auto-upgraded on KV load)
+const LEGACY_SHA256_PATTERN = /^[a-f0-9]{64}$/;
+const PBKDF2_PREFIX = 'pbkdf2$';
 
 async function getPasswords(kv: KVNamespace): Promise<Record<string, string>> {
   try {
@@ -159,15 +163,18 @@ async function getPasswords(kv: KVNamespace): Promise<Record<string, string>> {
     }
 
     // One-shot migration: upgrade any plaintext entries (e.g. from the
-    // legacy default-password path) to SHA-256 hashes in place. Runs on
-    // the first read after deploying this fix; subsequent reads find
-    // everything already hashed and no-op.
+    // legacy default-password path) to PBKDF2 in place. Entries already
+    // in PBKDF2 format no-op. Legacy SHA-256 entries can't be migrated
+    // here without the plaintext, so they stay and get upgraded on the
+    // next successful login (see verifyPassword).
     let migrated = false;
     for (const email of Object.keys(data)) {
-      if (!HASH_PATTERN.test(data[email])) {
-        data[email] = await hashPassword(data[email]);
-        migrated = true;
-      }
+      const value = data[email];
+      if (typeof value !== 'string') continue;
+      if (value.startsWith(PBKDF2_PREFIX)) continue;
+      if (LEGACY_SHA256_PATTERN.test(value)) continue;
+      data[email] = await hashPassword(value);
+      migrated = true;
     }
     if (migrated) {
       await savePasswords(kv, data);
@@ -324,15 +331,131 @@ export async function getAuditLog(
 }
 
 // -----------------------------------------------------------------------------
-// Password Hashing (SHA-256 via Web Crypto API)
+// Password Hashing (PBKDF2-SHA256 via Web Crypto API)
 // -----------------------------------------------------------------------------
+// We derive a 256-bit key from the password with a per-user random salt
+// using PBKDF2-SHA256. The stored format is:
+//   pbkdf2$<iterations>$<saltB64>$<hashB64>
+// verifyPassword() accepts both this format and the legacy SHA-256 hex
+// format so existing hashes keep working, and silently upgrades legacy
+// entries to PBKDF2 on the next successful login.
+//
+// 100k iterations keeps each hash well under the Workers CPU budget while
+// still being expensive enough that an attacker who exfiltrates KV has to
+// spend real compute to crack anything — a dramatic improvement over
+// raw SHA-256, which is GPU-friendly and hits millions of candidates/sec.
+
+const PBKDF2_ITERATIONS = 100_000;
+const PBKDF2_SALT_BYTES = 16;
+const PBKDF2_HASH_BITS = 256;
+
+function u8ToB64(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+function b64ToU8(b64: string): Uint8Array {
+  const binary = atob(b64);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    out[i] = binary.charCodeAt(i);
+  }
+  return out;
+}
+
+async function pbkdf2Derive(
+  password: string,
+  salt: Uint8Array,
+  iterations: number
+): Promise<Uint8Array> {
+  const encoder = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(password),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  const bits = await crypto.subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      salt: salt.buffer as ArrayBuffer,
+      iterations,
+      hash: 'SHA-256',
+    },
+    keyMaterial,
+    PBKDF2_HASH_BITS
+  );
+  return new Uint8Array(bits);
+}
 
 async function hashPassword(password: string): Promise<string> {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(password);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+  const salt = crypto.getRandomValues(new Uint8Array(PBKDF2_SALT_BYTES));
+  const derived = await pbkdf2Derive(password, salt, PBKDF2_ITERATIONS);
+  return `${PBKDF2_PREFIX}${PBKDF2_ITERATIONS}$${u8ToB64(salt)}$${u8ToB64(derived)}`;
+}
+
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+/**
+ * Verify a cleartext password against a stored hash. Handles both the
+ * current PBKDF2 format and the legacy SHA-256 hex format for backwards
+ * compatibility with pre-migration installs.
+ *
+ * Returns a `needsUpgrade` flag so the login path can re-hash and persist
+ * any legacy entry the user successfully authenticated against.
+ */
+async function verifyPassword(
+  password: string,
+  stored: string
+): Promise<{ ok: boolean; needsUpgrade: boolean }> {
+  if (!stored || typeof stored !== 'string') {
+    return { ok: false, needsUpgrade: false };
+  }
+
+  if (stored.startsWith(PBKDF2_PREFIX)) {
+    const parts = stored.split('$');
+    // Expect: ['pbkdf2', '<iter>', '<saltB64>', '<hashB64>']
+    if (parts.length !== 4) return { ok: false, needsUpgrade: false };
+    const iterations = parseInt(parts[1], 10);
+    if (!Number.isFinite(iterations) || iterations < 1000) {
+      return { ok: false, needsUpgrade: false };
+    }
+    let salt: Uint8Array;
+    let expected: Uint8Array;
+    try {
+      salt = b64ToU8(parts[2]);
+      expected = b64ToU8(parts[3]);
+    } catch {
+      return { ok: false, needsUpgrade: false };
+    }
+    const derived = await pbkdf2Derive(password, salt, iterations);
+    const ok = constantTimeEqual(u8ToB64(derived), u8ToB64(expected));
+    return { ok, needsUpgrade: false };
+  }
+
+  if (LEGACY_SHA256_PATTERN.test(stored)) {
+    const encoder = new TextEncoder();
+    const hashBuffer = await crypto.subtle.digest('SHA-256', encoder.encode(password));
+    const hex = Array.from(new Uint8Array(hashBuffer))
+      .map(b => b.toString(16).padStart(2, '0'))
+      .join('');
+    const ok = constantTimeEqual(hex, stored);
+    // Upgrade SHA-256 → PBKDF2 on next successful login.
+    return { ok, needsUpgrade: ok };
+  }
+
+  return { ok: false, needsUpgrade: false };
 }
 
 // -----------------------------------------------------------------------------
@@ -512,11 +635,23 @@ export async function loginWithCredentials(
   }
 
   const storedPassword = passwords[email.toLowerCase()];
-  const hashedInput = await hashPassword(password);
+  const verification = await verifyPassword(password, storedPassword);
 
-  if (storedPassword !== hashedInput) {
+  if (!verification.ok) {
     await recordFailedLogin(kv, email);
     return { success: false, error: 'Invalid email or password' };
+  }
+
+  // Silently upgrade legacy SHA-256 entries to PBKDF2 so the KV store
+  // converges to the stronger format over time. Best-effort — a write
+  // failure here must not break login.
+  if (verification.needsUpgrade) {
+    try {
+      passwords[email.toLowerCase()] = await hashPassword(password);
+      await savePasswords(kv, passwords);
+    } catch (upgradeErr) {
+      console.error('Failed to upgrade legacy password hash:', upgradeErr);
+    }
   }
 
   if (user.status === 'suspended') {
@@ -561,9 +696,9 @@ export async function changePassword(
   }
 
   const storedPassword = passwords[user.email.toLowerCase()];
-  const hashedCurrentInput = await hashPassword(currentPassword);
+  const verification = await verifyPassword(currentPassword, storedPassword);
 
-  if (storedPassword !== hashedCurrentInput) {
+  if (!verification.ok) {
     return { success: false, error: 'Current password is incorrect' };
   }
 
