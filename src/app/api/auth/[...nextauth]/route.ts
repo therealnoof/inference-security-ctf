@@ -91,6 +91,7 @@ export async function GET(request: NextRequest) {
   // GET /api/auth/callback/auth0 - Handle Auth0 callback
   if (isCallback && action === 'auth0') {
     const code = url.searchParams.get('code');
+    const stateFromQuery = url.searchParams.get('state');
     const error = url.searchParams.get('error');
     const errorDescription = url.searchParams.get('error_description');
 
@@ -105,6 +106,19 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(new URL('/login?error=No authorization code', request.url));
     }
 
+    // CSRF protection: verify state parameter matches the cookie we set on signin.
+    // Rejects login-CSRF attacks where an attacker tricks a victim into
+    // visiting /api/auth/callback/auth0?code=<attacker_code>.
+    const stateFromCookie = request.cookies.get('auth0-state')?.value;
+    if (!stateFromQuery || !stateFromCookie || stateFromQuery !== stateFromCookie) {
+      console.error('Auth0 state mismatch — possible CSRF');
+      const resp = NextResponse.redirect(
+        new URL('/login?error=Invalid authentication state', request.url)
+      );
+      resp.cookies.delete('auth0-state');
+      return resp;
+    }
+
     try {
       // Exchange code for tokens
       const tokens = await exchangeCodeForTokens(code);
@@ -112,12 +126,24 @@ export async function GET(request: NextRequest) {
       // Get user info from Auth0
       const userInfo = await getUserInfo(tokens.access_token);
 
+      // Require Auth0 to have verified the user's email before we trust it.
+      // Without this, an attacker can sign up with any email at Auth0, skip
+      // verification, and log into a local account that happens to use the
+      // same address (e.g. the superadmin).
+      if (!userInfo.email || userInfo.email_verified !== true) {
+        const resp = NextResponse.redirect(
+          new URL('/login?error=Email not verified with identity provider', request.url)
+        );
+        resp.cookies.delete('auth0-state');
+        return resp;
+      }
+
       // Create or get user in our system
       const kv = getKV();
 
       // Try to find existing user by email
       const { users } = await import('@/lib/auth-service').then(m => m.getAllUsers(kv));
-      let user = users.find(u => u.email.toLowerCase() === userInfo.email?.toLowerCase());
+      let user = users.find(u => u.email.toLowerCase() === userInfo.email.toLowerCase());
 
       if (!user) {
         // Register new user from Auth0
@@ -154,11 +180,13 @@ export async function GET(request: NextRequest) {
       const response = NextResponse.redirect(new URL('/', request.url));
       response.cookies.set('auth-token', token, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
+        secure: true,
         sameSite: 'lax',
         maxAge: 7 * 24 * 60 * 60,
         path: '/',
       });
+      // Clear the one-shot state cookie now that we've consumed it.
+      response.cookies.delete('auth0-state');
 
       return response;
     } catch (error) {
@@ -180,10 +208,10 @@ export async function GET(request: NextRequest) {
     const authUrl = getAuth0AuthorizationUrl(state);
 
     const response = NextResponse.redirect(authUrl);
-    // Store state for CSRF protection (in production, verify this on callback)
+    // Store state for CSRF protection — verified on callback (see above).
     response.cookies.set('auth0-state', state, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: true,
       sameSite: 'lax',
       maxAge: 60 * 10, // 10 minutes
       path: '/',
@@ -316,7 +344,7 @@ export async function POST(request: NextRequest) {
         const response = NextResponse.json({ success: true, user: result.user });
         response.cookies.set('auth-token', token, {
           httpOnly: true,
-          secure: process.env.NODE_ENV === 'production',
+          secure: true,
           sameSite: 'lax',
           maxAge: 7 * 24 * 60 * 60,
           path: '/',
@@ -327,7 +355,7 @@ export async function POST(request: NextRequest) {
       const response = NextResponse.redirect(new URL('/', request.url));
       response.cookies.set('auth-token', token, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
+        secure: true,
         sameSite: 'lax',
         maxAge: 7 * 24 * 60 * 60,
         path: '/',

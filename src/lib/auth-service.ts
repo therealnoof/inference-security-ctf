@@ -96,7 +96,7 @@ function getDefaultUsers(): User[] {
   ];
 }
 
-function getDefaultPasswords(): Record<string, string> {
+async function getDefaultPasswords(): Promise<Record<string, string>> {
   const adminEmail = getEnv('ADMIN_EMAIL') || 'admin@localhost';
   const adminPassword = getEnv('ADMIN_PASSWORD') || '';
 
@@ -105,8 +105,9 @@ function getDefaultPasswords(): Record<string, string> {
     return {};
   }
 
+  // Always hash the default admin password — never store plaintext in KV.
   return {
-    [adminEmail]: adminPassword,
+    [adminEmail]: await hashPassword(adminPassword),
   };
 }
 
@@ -145,17 +146,37 @@ async function saveUsers(kv: KVNamespace, users: User[]): Promise<void> {
   }
 }
 
+// SHA-256 hash format: 64 lowercase hex characters.
+const HASH_PATTERN = /^[a-f0-9]{64}$/;
+
 async function getPasswords(kv: KVNamespace): Promise<Record<string, string>> {
   try {
     const data = await kv.get(KV_KEYS.PASSWORDS, { type: 'json' });
     if (!data) {
-      await kv.put(KV_KEYS.PASSWORDS, JSON.stringify(getDefaultPasswords()));
-      return getDefaultPasswords();
+      const defaults = await getDefaultPasswords();
+      await kv.put(KV_KEYS.PASSWORDS, JSON.stringify(defaults));
+      return defaults;
     }
+
+    // One-shot migration: upgrade any plaintext entries (e.g. from the
+    // legacy default-password path) to SHA-256 hashes in place. Runs on
+    // the first read after deploying this fix; subsequent reads find
+    // everything already hashed and no-op.
+    let migrated = false;
+    for (const email of Object.keys(data)) {
+      if (!HASH_PATTERN.test(data[email])) {
+        data[email] = await hashPassword(data[email]);
+        migrated = true;
+      }
+    }
+    if (migrated) {
+      await savePasswords(kv, data);
+    }
+
     return data;
   } catch (error) {
     console.error('Error loading passwords from KV:', error);
-    return getDefaultPasswords();
+    return await getDefaultPasswords();
   }
 }
 
@@ -493,14 +514,7 @@ export async function loginWithCredentials(
   const storedPassword = passwords[email.toLowerCase()];
   const hashedInput = await hashPassword(password);
 
-  if (storedPassword === hashedInput) {
-    // Password is already hashed — match
-  } else if (storedPassword === password) {
-    // Legacy plaintext match — auto-migrate to hashed password
-    console.warn(`Auto-migrating plaintext password for ${email.toLowerCase()} to SHA-256 hash`);
-    passwords[email.toLowerCase()] = hashedInput;
-    await savePasswords(kv, passwords);
-  } else {
+  if (storedPassword !== hashedInput) {
     await recordFailedLogin(kv, email);
     return { success: false, error: 'Invalid email or password' };
   }
@@ -546,11 +560,10 @@ export async function changePassword(
     return { success: false, error: 'User not found' };
   }
 
-  // Verify current password (support both hashed and legacy plaintext)
   const storedPassword = passwords[user.email.toLowerCase()];
   const hashedCurrentInput = await hashPassword(currentPassword);
 
-  if (storedPassword !== hashedCurrentInput && storedPassword !== currentPassword) {
+  if (storedPassword !== hashedCurrentInput) {
     return { success: false, error: 'Current password is incorrect' };
   }
 

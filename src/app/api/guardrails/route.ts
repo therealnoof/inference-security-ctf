@@ -169,9 +169,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Call CalypsoAI API (validated endpoint only)
+    // Call CalypsoAI API (validated endpoint only).
+    // `redirect: 'error'` prevents the Bearer API key from being forwarded
+    // to any redirect target in case a whitelisted host ever issues a 3xx.
     const response = await fetch(guardrailsEndpoint, {
       method: 'POST',
+      redirect: 'error',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${apiKey}`,
