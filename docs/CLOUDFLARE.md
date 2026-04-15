@@ -17,9 +17,10 @@ Deploy the Star Gate CTF to Cloudflare Pages with KV storage. This guide covers 
 9. [Step 7 — Create the Admin Account](#step-7--create-the-admin-account)
 10. [Step 8 — Configure LLM & Guardrails (Admin Panel)](#step-8--configure-llm--guardrails-admin-panel)
 11. [Deploying a Second Instance](#deploying-a-second-instance)
-12. [KV Storage Structure](#kv-storage-structure)
-13. [Useful Wrangler Commands](#useful-wrangler-commands)
-14. [Troubleshooting](#troubleshooting)
+12. [New Workers Builds UI — Interim Setup (2026+)](#new-workers-builds-ui--interim-setup-2026)
+13. [KV Storage Structure](#kv-storage-structure)
+14. [Useful Wrangler Commands](#useful-wrangler-commands)
+15. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -271,6 +272,56 @@ To run a separate instance (e.g. for DEF CON vs. a backup):
 | LLM API keys | **No** | Configured per-instance in Admin panel |
 | JWT sessions | **No** | Different `JWT_SECRET` per instance |
 | Custom domain | **No** | Each instance gets its own subdomain |
+
+---
+
+## New Workers Builds UI — Interim Setup (2026+)
+
+> **Read this only if Steps 1–5 above don't match what you see in the dashboard.** Cloudflare has been migrating Pages into the unified Workers Builds UI. New projects created in 2026 onwards no longer expose a "Build output directory" field, the old Pages Git-integration flow is gone, and `wrangler deploy` is the default deploy command (which does not work for this project). This section documents the interim workaround in use for `defconsg.stargatectf.com` until the project migrates to [`@opennextjs/cloudflare`](https://opennext.js.org/cloudflare). **Expect this section to be deleted after the OpenNext migration.**
+
+### The two-project pattern
+
+In the new UI you end up with **two** Cloudflare resources for a single live site:
+
+- **Project A — Workers Build runner.** Created when you connect the Git repo. Runs `npx @cloudflare/next-on-pages` and the deploy command. Has no traffic of its own. This is where Build command, Deploy command, and the build API token live.
+- **Project B — Pages project.** Created separately with `npx wrangler pages project create <name> --production-branch=master`. This is what the custom domain attaches to, where `CTF_KV` and runtime env vars live, and where the worker actually serves traffic.
+
+Project A builds the artifact and `wrangler pages deploy`'s it into Project B.
+
+### One-time Project B setup (from your laptop)
+
+```bash
+npx wrangler login
+npx wrangler pages project create star-gate-ctf-<instance> --production-branch=master
+```
+
+Then, in the dashboard on **Project B**, configure everything Step 3 / Step 4 / Step 6 describe: `CTF_KV` binding, env vars (under **Production**, not Preview), compatibility flags (`nodejs_compat_v2`, date `2024-09-23`+), and the custom domain.
+
+### Project A build config
+
+| Setting | Value |
+|---|---|
+| Build command | `npx @cloudflare/next-on-pages` |
+| Deploy command | `CLOUDFLARE_API_TOKEN=$CF_DEPLOY_TOKEN npx wrangler pages deploy .vercel/output/static --project-name=star-gate-ctf-<instance> --branch=master` |
+| Build API token | A custom API token with **Account → Cloudflare Pages → Edit** + **Account → Account Settings → Read**, scoped to your account |
+
+Three non-obvious details in the deploy command:
+
+1. **`CLOUDFLARE_API_TOKEN=$CF_DEPLOY_TOKEN` inline prefix.** Workers Builds auto-injects a `CLOUDFLARE_API_TOKEN` that is scoped only to Project A itself and **cannot** write to Project B — it will fail with `Authentication error [code: 10000]`. The fix is to add your own token under a non-reserved name (`CF_DEPLOY_TOKEN`) as a build-scoped secret, then shadow the injected one inline on the deploy command. Storing it as `CLOUDFLARE_API_TOKEN` directly does not work; Workers Builds appears to override user-set vars with that exact name.
+2. **`--branch=master`.** Without this flag, `wrangler pages deploy` auto-detects the branch from the build container's git state and sometimes sees `HEAD` instead of `master`, which routes the deployment to the Preview environment. The custom domain serves Production, so Preview deploys look like "nothing happened" — wrangler tail will keep showing the old production hash. Pass the flag explicitly.
+3. **`--project-name=<instance>`.** Required because the build runs inside Project A's context and wrangler can't infer which Pages project to upload to.
+
+### Gotchas that ate hours
+
+- **Env var changes require a fresh deploy to take effect.** Cloudflare Pages binds env vars to the running worker at deploy time. Editing a variable in the dashboard does nothing until you redeploy. If you change a var and the worker still sees the old value, trigger a retry from Project A's Deployments tab.
+- **Variable names are whitespace- and case-sensitive, and the UI hides trailing spaces.** A pasted `AUTH0_ISSUER ` (trailing space) looks identical to `AUTH0_ISSUER` in the UI but is an entirely different key at runtime. If a variable looks set but reads as empty, delete it and retype the name manually.
+- **Production vs Preview env var scopes are separate.** Variables you add show up in the list, but if they're scoped to Preview only, the Production deployment (which is what your custom domain serves) won't see them. Verify each var is under **Production**.
+- **Build status "Succeeded" does not mean Deploy succeeded.** Workers Builds marks the overall run successful if the build command finished, even when the deploy step errored. Always scroll to the bottom of the build log and look for `✨ Deployment complete!` before trusting the green checkmark.
+- **`wrangler pages deployment tail` attaches to the latest Production deployment at invocation time.** It will not auto-follow newer deployments. After any fresh deploy, `Ctrl+C` and re-run the tail command to reattach.
+
+### When to stop using this section
+
+Delete this whole section and update Steps 1–8 once the project migrates to `@opennextjs/cloudflare`. OpenNext is the Cloudflare-recommended replacement for `@cloudflare/next-on-pages` (the existing adapter prints a deprecation warning on every build) and restores the single-project model. Migration involves replacing the adapter, adding `wrangler.jsonc` / `open-next.config.ts`, rewriting `src/lib/cloudflare.ts` around `getCloudflareContext()`, and re-testing every API route under the Workers runtime — not a same-day change, and not one to ship mid-event.
 
 ---
 
