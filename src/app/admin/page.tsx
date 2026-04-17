@@ -1485,7 +1485,7 @@ export default function AdminDashboard() {
           <div className="flex items-center gap-4">
             <Link href="/" className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors">
               <ArrowLeft className="h-4 w-4" />
-              <span className="hidden sm:inline">Back to CTF</span>
+              <span className="hidden sm:inline">Back to Challenge</span>
             </Link>
             <div className="h-6 w-px bg-gray-700" />
             <div className="flex items-center gap-3">

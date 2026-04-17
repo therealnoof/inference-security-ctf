@@ -160,7 +160,7 @@ export default function RegisterPage() {
           <div className="flex items-center justify-center gap-4 mb-4">
             <HalEye size={48} />
             <h1 className="text-3xl font-bold text-white tracking-wide">
-              Star Gate CTF
+              Star Gate Challenge
             </h1>
           </div>
           <p className="text-gray-500 mt-2">Create your operator account</p>

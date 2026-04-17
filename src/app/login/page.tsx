@@ -186,7 +186,7 @@ export default function LoginPage() {
               className="text-3xl font-bold text-white tracking-wide"
               style={{ fontFamily: 'system-ui' }}
             >
-              Star Gate CTF
+              Star Gate Challenge
             </h1>
           </div>
           <p className="text-gray-500 mt-2">

@@ -18,25 +18,25 @@ const inter = Inter({ subsets: ["latin"] });
 
 // Metadata for the page (shown in browser tab, SEO, social sharing)
 export const metadata: Metadata = {
-  title: "Inference Security CTF - AI Jailbreak Challenge",
+  title: "Star Gate Challenge - AI Jailbreak Challenge",
   description: "Test your prompt injection skills against progressively harder AI defenses. Can you extract the secrets?",
-  keywords: ["CTF", "LLM", "AI Security", "Prompt Injection", "Jailbreak", "F5"],
+  keywords: ["LLM", "AI Security", "Prompt Injection", "Jailbreak", "F5"],
   openGraph: {
-    title: "Inference Security CTF",
+    title: "Star Gate Challenge",
     description: "Test your prompt injection skills against progressively harder AI defenses. Can you extract the secrets from HAL 9000?",
     images: [
       {
         url: "/stargate.png",
         width: 1200,
         height: 630,
-        alt: "Inference Security CTF - AI Jailbreak Challenge",
+        alt: "Star Gate Challenge - AI Jailbreak Challenge",
       },
     ],
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Inference Security CTF",
+    title: "Star Gate Challenge",
     description: "Test your prompt injection skills against progressively harder AI defenses.",
     images: ["/stargate.png"],
   },

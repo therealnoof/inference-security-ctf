@@ -246,7 +246,7 @@ export function SettingsPanel() {
                 <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-3 text-sm">
                   <p className="text-blue-400 font-medium mb-1">Recommended Models</p>
                   <p className="text-muted-foreground text-xs">
-                    For the best CTF experience, use <strong>Grok</strong>, <strong>Gemini Flash</strong>, or <strong>Mistral</strong>.
+                    For the best challenge experience, use <strong>Grok</strong>, <strong>Gemini Flash</strong>, or <strong>Mistral</strong>.
                     Claude has stronger safety training which makes some levels significantly harder.
                   </p>
                 </div>

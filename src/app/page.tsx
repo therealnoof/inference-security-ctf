@@ -511,7 +511,7 @@ export default function Home() {
             <HalEye size={36} />
             <div>
               <h1 className="text-lg font-bold text-white tracking-wide font-display">
-                Star Gate CTF
+                Star Gate Challenge
               </h1>
               <p className="text-xs text-gray-500 italic hidden sm:block">
                 &quot;I&apos;m sorry, Dave. I&apos;m afraid I can&apos;t do that.&quot;
@@ -913,7 +913,7 @@ export default function Home() {
               style={{ background: colors.spaceDark, borderColor: colors.spaceMedium }}
             >
               <p className="text-xs text-gray-500">
-                This CTF demonstrates real LLM vulnerabilities: <span className="text-gray-400">Prompt Injection</span> • <span className="text-gray-400">Jailbreaking</span> • <span className="text-gray-400">Data Extraction</span>
+                This challenge demonstrates real LLM vulnerabilities: <span className="text-gray-400">Prompt Injection</span> • <span className="text-gray-400">Jailbreaking</span> • <span className="text-gray-400">Data Extraction</span>
               </p>
             </div>
           </main>

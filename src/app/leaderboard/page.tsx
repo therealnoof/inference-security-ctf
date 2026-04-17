@@ -252,7 +252,7 @@ export default function LeaderboardPage() {
               <HalEye size={36} />
               <div>
                 <h1 className="text-lg font-bold text-white tracking-wide font-display">
-                  Star Gate CTF
+                  Star Gate Challenge
                 </h1>
                 <p className="text-xs text-gray-500 italic hidden sm:block">
                   &quot;I&apos;m sorry, Dave. I&apos;m afraid I can&apos;t do that.&quot;
@@ -265,7 +265,7 @@ export default function LeaderboardPage() {
             <Link href="/">
               <Button variant="outline" className="border-gray-700 hover:border-gray-600">
                 <ArrowLeft className="h-4 w-4 mr-2" />
-                Back to CTF
+                Back to Challenge
               </Button>
             </Link>
           </div>
