@@ -430,10 +430,14 @@ export const getEffectiveGuardrailsConfig = (): GuardrailsConfig => {
       systemConfig.hasGuardrailsKey;
 
     if (hasSystemKey) {
+      // Leave apiKey and endpoint empty so /api/guardrails attaches the
+      // admin's current key and endpoint server-side. Sending
+      // systemConfig.guardrailsKey from here would send whatever key was
+      // cached when the page first loaded — stale after an admin replaces it.
       return {
         enabled: userConfig.enabled,
-        apiKey: systemConfig.guardrailsKey || '', // Empty for non-admins, API proxy will need to handle
-        endpoint: userConfig.endpoint,
+        apiKey: '',
+        endpoint: undefined,
         demoOnAllLevels: userConfig.demoOnAllLevels,
       };
     }

@@ -16,7 +16,7 @@ export interface KVListResult {
 
 export interface KVNamespace {
   get(key: string, options?: { type?: 'text' | 'json' | 'arrayBuffer' | 'stream' }): Promise<any>;
-  put(key: string, value: string | ArrayBuffer | ReadableStream, options?: { expiration?: number; expirationTtl?: number }): Promise<void>;
+  put(key: string, value: string | ArrayBuffer | ReadableStream, options?: { expiration?: number; expirationTtl?: number; metadata?: unknown }): Promise<void>;
   delete(key: string): Promise<void>;
   list(options?: { prefix?: string; limit?: number; cursor?: string }): Promise<KVListResult>;
 }
@@ -42,6 +42,7 @@ export interface CloudflareEnv {
 // -----------------------------------------------------------------------------
 
 const inMemoryStore: Map<string, string> = new Map();
+const inMemoryMetadata: Map<string, unknown> = new Map();
 
 const inMemoryKV: KVNamespace = {
   async get(key: string, options?: { type?: 'text' | 'json' | 'arrayBuffer' | 'stream' }): Promise<any> {
@@ -58,13 +59,19 @@ const inMemoryKV: KVNamespace = {
     return value;
   },
 
-  async put(key: string, value: string | ArrayBuffer | ReadableStream): Promise<void> {
+  async put(key: string, value: string | ArrayBuffer | ReadableStream, options?: { metadata?: unknown }): Promise<void> {
     const stringValue = typeof value === 'string' ? value : JSON.stringify(value);
     inMemoryStore.set(key, stringValue);
+    if (options?.metadata !== undefined) {
+      inMemoryMetadata.set(key, JSON.parse(JSON.stringify(options.metadata)));
+    } else {
+      inMemoryMetadata.delete(key);
+    }
   },
 
   async delete(key: string): Promise<void> {
     inMemoryStore.delete(key);
+    inMemoryMetadata.delete(key);
   },
 
   async list(options?: { prefix?: string; limit?: number; cursor?: string }): Promise<KVListResult> {
@@ -78,7 +85,7 @@ const inMemoryKV: KVNamespace = {
     const nextStart = start + slice.length;
     const list_complete = nextStart >= all.length;
     return {
-      keys: slice.map((name) => ({ name })),
+      keys: slice.map((name) => ({ name, metadata: inMemoryMetadata.get(name) })),
       list_complete,
       cursor: list_complete ? undefined : String(nextStart),
     };

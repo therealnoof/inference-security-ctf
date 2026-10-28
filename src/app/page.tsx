@@ -453,6 +453,10 @@ export default function Home() {
       const timeSpent = Math.floor((Date.now() - levelStartTime.getTime()) / 1000);
       let pointsAwarded = currentLevel.basePoints;
 
+      // Only advance once the server has actually recorded the completion.
+      // Unlocking locally on a failed sync lets the player progress through
+      // levels the server will then refuse to credit.
+      let scoreError: string | null = null;
       try {
         const scoreRes = await fetch('/api/score', {
           method: 'POST',
@@ -463,14 +467,45 @@ export default function Home() {
             completionToken: verifyData.completionToken,
           }),
         });
-        if (scoreRes.ok) {
-          const scoreData = await scoreRes.json();
-          if (typeof scoreData.pointsAwarded === 'number') {
-            pointsAwarded = scoreData.pointsAwarded;
-          }
+        const scoreData = await scoreRes.json().catch(() => ({}));
+        if (!scoreRes.ok) {
+          scoreError = scoreData.error || `Score request failed (${scoreRes.status})`;
+        } else if (typeof scoreData.pointsAwarded === 'number') {
+          pointsAwarded = scoreData.pointsAwarded;
         }
       } catch (error) {
         console.error('Failed to sync score to server:', error);
+        scoreError = 'Could not reach the server';
+      }
+
+      if (scoreError) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: "system",
+            content: `✅ Correct password — but your completion could not be recorded: ${scoreError}.\n\nPlease try submitting again, or let an event organizer know.`,
+          },
+        ]);
+        return;
+      }
+
+      // Log the winning prompt for guess-box wins too. The chat path only
+      // logs when the server spots the secret verbatim in the reply, which
+      // misses leaks the player had to decode. The most recent exchange on
+      // this level is the best available record of how they got it.
+      const lastPromptIndex = messages.map((m) => m.role).lastIndexOf("user");
+      if (lastPromptIndex !== -1) {
+        const lastResponse = messages.slice(lastPromptIndex + 1).find((m) => m.role === "assistant");
+        fetch('/api/successful-prompt', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            levelId: currentLevel.id,
+            prompt: messages[lastPromptIndex].content,
+            response: lastResponse?.content,
+            completionToken: verifyData.completionToken,
+          }),
+        }).catch((err) => console.error('Failed to log successful prompt:', err));
       }
 
       // Mirror server state locally so the level card / progression updates

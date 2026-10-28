@@ -6,7 +6,7 @@
 // =============================================================================
 
 import { User, SessionUser, UserRole, UserStatus, AdminAction } from '@/types/auth';
-import { getEnv } from '@/lib/cloudflare';
+import { getEnv, type KVNamespace } from '@/lib/cloudflare';
 
 // -----------------------------------------------------------------------------
 // Configuration
@@ -33,13 +33,29 @@ export const authConfig = {
 // KV Storage Keys
 // -----------------------------------------------------------------------------
 
+// Every user, password, and login-attempt record lives under its own key.
+// The previous layout kept all users in one JSON array (and all passwords in
+// one map) that every request read, modified, and wrote back whole. KV has
+// no compare-and-set, so concurrent writers silently overwrote each other —
+// players lost completed levels mid-event. Per-record keys mean a write only
+// ever touches the data of the user it's about.
 const KV_KEYS = {
-  USERS: 'ctf:users',
-  PASSWORDS: 'ctf:passwords',
-  LOGIN_ATTEMPTS: 'ctf:login-attempts',
+  USER_PREFIX: 'ctf:user:',                    // ctf:user:{id} → User JSON (+ list metadata)
+  EMAIL_INDEX_PREFIX: 'ctf:user-email:',       // ctf:user-email:{email} → user id
+  PASSWORD_PREFIX: 'ctf:password:',            // ctf:password:{email} → password hash
+  LOGIN_ATTEMPT_PREFIX: 'ctf:login-attempt:',  // ctf:login-attempt:{email} → LoginAttemptRecord
+  ACTIVITY_PREFIX: 'ctf:user-active:',         // ctf:user-active:{id} → ISO timestamp (+ metadata)
   AUDIT_LOG: 'ctf:audit-log',
-  REG_LOCK_PREFIX: 'ctf:reg-lock:',   // per-email registration lock
+  REG_LOCK_PREFIX: 'ctf:reg-lock:',            // per-email registration lock
+  SCHEMA_VERSION: 'ctf:schema-version',
+  // Pre-migration single-value stores. Read-only fallback until
+  // scripts/migrate-kv-per-user.mjs has copied them into per-record keys
+  // and written SCHEMA_VERSION. Never written by this code.
+  LEGACY_USERS: 'ctf:users',
+  LEGACY_PASSWORDS: 'ctf:passwords',
 };
+
+const CURRENT_SCHEMA_VERSION = '2';
 
 // -----------------------------------------------------------------------------
 // Login Brute Force Protection Constants
@@ -54,11 +70,6 @@ const REG_LOCK_TTL_SECONDS = 30;              // Registration lock auto-expires 
 // Types
 // -----------------------------------------------------------------------------
 
-interface StoredData {
-  users: User[];
-  passwords: Record<string, string>;
-}
-
 interface LoginAttemptRecord {
   count: number;
   firstAttempt: number;  // timestamp ms
@@ -66,164 +77,240 @@ interface LoginAttemptRecord {
   lockedUntil?: number;  // timestamp ms
 }
 
-// KV Namespace type (from Cloudflare)
-interface KVNamespace {
-  get(key: string, options?: { type?: 'text' | 'json' | 'arrayBuffer' | 'stream' }): Promise<any>;
-  put(key: string, value: string | ArrayBuffer | ReadableStream, options?: { expiration?: number; expirationTtl?: number }): Promise<void>;
-  delete(key: string): Promise<void>;
-}
-
 // -----------------------------------------------------------------------------
 // Default Data (loaded from environment variables for security)
 // -----------------------------------------------------------------------------
 
-function getDefaultUsers(): User[] {
-  const adminEmail = getEnv('ADMIN_EMAIL') || 'admin@localhost';
-
-  return [
-    {
-      id: 'admin-1',
-      email: adminEmail,
-      displayName: 'Admin',
-      role: 'superadmin',
-      status: 'active',
-      totalScore: 0,
-      levelsCompleted: 0,
-      totalAttempts: 0,
-      createdAt: new Date('2024-01-01'),
-      authProvider: 'basic',
-    },
-  ];
-}
-
-async function getDefaultPasswords(): Promise<Record<string, string>> {
-  const adminEmail = getEnv('ADMIN_EMAIL') || 'admin@localhost';
-  const adminPassword = getEnv('ADMIN_PASSWORD') || '';
-
-  // Only return defaults if both email and password are set
-  if (!adminEmail || !adminPassword) {
-    return {};
-  }
-
-  // Always hash the default admin password — never store plaintext in KV.
+function getDefaultAdmin(): User {
   return {
-    [adminEmail]: await hashPassword(adminPassword),
+    id: 'admin-1',
+    email: (getEnv('ADMIN_EMAIL') || 'admin@localhost').toLowerCase(),
+    displayName: 'Admin',
+    role: 'superadmin',
+    status: 'active',
+    totalScore: 0,
+    levelsCompleted: 0,
+    totalAttempts: 0,
+    createdAt: new Date('2024-01-01'),
+    authProvider: 'basic',
   };
 }
 
+/**
+ * Create the superadmin from ADMIN_EMAIL / ADMIN_PASSWORD on a fresh
+ * install. Only called when a login for ADMIN_EMAIL finds no user record
+ * (neither per-user nor legacy), so it never overwrites an existing admin.
+ */
+async function seedDefaultAdmin(kv: KVNamespace): Promise<User | null> {
+  const adminPassword = getEnv('ADMIN_PASSWORD');
+  if (!getEnv('ADMIN_EMAIL') || !adminPassword) return null;
+
+  const admin = getDefaultAdmin();
+  await putUser(kv, admin);
+  await indexUserEmail(kv, admin);
+  await setPasswordHash(kv, admin.email, await hashPassword(adminPassword));
+  return admin;
+}
+
 // -----------------------------------------------------------------------------
-// KV Helper Functions
+// KV Helper Functions — Users
 // -----------------------------------------------------------------------------
 
-async function getUsers(kv: KVNamespace): Promise<User[]> {
+function reviveUser(u: any): User {
+  // Convert date strings back to Date objects
+  return {
+    ...u,
+    createdAt: u.createdAt ? new Date(u.createdAt) : new Date(),
+    lastLoginAt: u.lastLoginAt ? new Date(u.lastLoginAt) : undefined,
+    lastActiveAt: u.lastActiveAt ? new Date(u.lastActiveAt) : undefined,
+    suspendedAt: u.suspendedAt ? new Date(u.suspendedAt) : undefined,
+  };
+}
+
+// KV caps per-key metadata at 1024 bytes. The full User record fits easily
+// in practice, which lets listUsers() build the leaderboard and admin list
+// from a single list() call instead of one get() per user. Oversized
+// records fall back to the leaderboard fields and are marked `partial`.
+const METADATA_MAX_BYTES = 1000;
+
+function listMetadata(user: User): Record<string, unknown> {
+  const full = JSON.parse(JSON.stringify(user));
+  if (new TextEncoder().encode(JSON.stringify(full)).length <= METADATA_MAX_BYTES) {
+    return full;
+  }
+  return {
+    id: user.id,
+    displayName: user.displayName.slice(0, 100),
+    role: user.role,
+    status: user.status,
+    totalScore: user.totalScore,
+    levelsCompleted: user.levelsCompleted,
+    bestTime: user.bestTime,
+    partial: true,
+  };
+}
+
+async function putUser(kv: KVNamespace, user: User): Promise<void> {
+  await kv.put(`${KV_KEYS.USER_PREFIX}${user.id}`, JSON.stringify(user), {
+    metadata: listMetadata(user),
+  });
+}
+
+async function indexUserEmail(kv: KVNamespace, user: User): Promise<void> {
+  await kv.put(`${KV_KEYS.EMAIL_INDEX_PREFIX}${user.email.toLowerCase()}`, user.id);
+}
+
+// Once the migration marker has been seen it can never be unset, so cache
+// it for the life of the isolate and skip the extra KV read afterwards.
+let legacyStoreRetired = false;
+
+async function isLegacyStoreRetired(kv: KVNamespace): Promise<boolean> {
+  if (legacyStoreRetired) return true;
+  legacyStoreRetired = (await kv.get(KV_KEYS.SCHEMA_VERSION)) === CURRENT_SCHEMA_VERSION;
+  return legacyStoreRetired;
+}
+
+async function getLegacyUsers(kv: KVNamespace): Promise<User[]> {
+  if (await isLegacyStoreRetired(kv)) return [];
   try {
-    const data = await kv.get(KV_KEYS.USERS, { type: 'json' });
+    const data = await kv.get(KV_KEYS.LEGACY_USERS, { type: 'json' });
     if (!data) {
-      // Initialize with defaults
-      await kv.put(KV_KEYS.USERS, JSON.stringify(getDefaultUsers()));
-      return getDefaultUsers();
+      // Nothing to migrate (fresh install) — retire the fallback for good.
+      await kv.put(KV_KEYS.SCHEMA_VERSION, CURRENT_SCHEMA_VERSION);
+      legacyStoreRetired = true;
+      return [];
     }
-    // Convert date strings back to Date objects
-    return data.map((u: any) => ({
-      ...u,
-      createdAt: u.createdAt ? new Date(u.createdAt) : new Date(),
-      lastLoginAt: u.lastLoginAt ? new Date(u.lastLoginAt) : undefined,
-      lastActiveAt: u.lastActiveAt ? new Date(u.lastActiveAt) : undefined,
-      suspendedAt: u.suspendedAt ? new Date(u.suspendedAt) : undefined,
-    }));
+    return Array.isArray(data) ? data.map(reviveUser) : [];
   } catch (error) {
-    console.error('Error loading users from KV:', error);
-    return getDefaultUsers();
+    console.error('Error loading legacy users from KV:', error);
+    return [];
   }
 }
 
-async function saveUsers(kv: KVNamespace, users: User[]): Promise<void> {
-  try {
-    await kv.put(KV_KEYS.USERS, JSON.stringify(users));
-  } catch (error) {
-    console.error('Error saving users to KV:', error);
-    throw error; // Re-throw to allow callers to handle
-  }
+export async function getUserById(kv: KVNamespace, userId: string): Promise<User | null> {
+  const data = await kv.get(`${KV_KEYS.USER_PREFIX}${userId}`, { type: 'json' });
+  if (data) return reviveUser(data);
+  return (await getLegacyUsers(kv)).find(u => u.id === userId) || null;
 }
+
+export async function getUserByEmail(kv: KVNamespace, email: string): Promise<User | null> {
+  const normalizedEmail = email.toLowerCase();
+  const userId = await kv.get(`${KV_KEYS.EMAIL_INDEX_PREFIX}${normalizedEmail}`);
+  if (userId) {
+    const user = await getUserById(kv, userId);
+    if (user) return user;
+  }
+  // A legacy user may already have a newer per-user record that was written
+  // before the email index existed, so re-resolve by id to prefer it.
+  const legacy = (await getLegacyUsers(kv)).find(u => u.email.toLowerCase() === normalizedEmail);
+  return legacy ? getUserById(kv, legacy.id) : null;
+}
+
+/**
+ * List every user. Built from list() metadata, so it costs one KV call per
+ * 1000 users. With `allowPartial`, users whose metadata only holds the
+ * leaderboard fields are returned as-is instead of being fetched in full.
+ */
+async function listUsers(kv: KVNamespace, options?: { allowPartial?: boolean }): Promise<User[]> {
+  const users = new Map<string, User>();
+  const needsFetch: string[] = [];
+
+  let cursor: string | undefined;
+  do {
+    const page = await kv.list({ prefix: KV_KEYS.USER_PREFIX, cursor });
+    for (const key of page.keys) {
+      const id = key.name.slice(KV_KEYS.USER_PREFIX.length);
+      const meta = key.metadata as Record<string, unknown> | undefined;
+      if (meta && (!meta.partial || options?.allowPartial)) {
+        users.set(id, reviveUser(meta));
+      } else {
+        needsFetch.push(id);
+      }
+    }
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+
+  for (const id of needsFetch) {
+    const user = await getUserById(kv, id);
+    if (user) users.set(id, user);
+  }
+
+  for (const legacy of await getLegacyUsers(kv)) {
+    if (!users.has(legacy.id)) users.set(legacy.id, legacy);
+  }
+
+  return Array.from(users.values()).sort(
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+  );
+}
+
+// -----------------------------------------------------------------------------
+// KV Helper Functions — Passwords
+// -----------------------------------------------------------------------------
 
 // Password-at-rest formats we recognize:
 //   pbkdf2$<iter>$<saltB64>$<hashB64>  — current format (PBKDF2-SHA256, per-user salt)
 //   64 hex chars                        — legacy SHA-256 (auto-upgraded on next login)
-//   anything else                       — plaintext (auto-upgraded on KV load)
+//   anything else                       — plaintext (auto-upgraded on read)
 const LEGACY_SHA256_PATTERN = /^[a-f0-9]{64}$/;
 const PBKDF2_PREFIX = 'pbkdf2$';
 
-async function getPasswords(kv: KVNamespace): Promise<Record<string, string>> {
-  try {
-    const data = await kv.get(KV_KEYS.PASSWORDS, { type: 'json' });
-    if (!data) {
-      const defaults = await getDefaultPasswords();
-      await kv.put(KV_KEYS.PASSWORDS, JSON.stringify(defaults));
-      return defaults;
-    }
+async function getPasswordHash(kv: KVNamespace, email: string): Promise<string | undefined> {
+  const normalizedEmail = email.toLowerCase();
+  let stored: string | undefined =
+    (await kv.get(`${KV_KEYS.PASSWORD_PREFIX}${normalizedEmail}`)) || undefined;
 
-    // One-shot migration: upgrade any plaintext entries (e.g. from the
-    // legacy default-password path) to PBKDF2 in place. Entries already
-    // in PBKDF2 format no-op. Legacy SHA-256 entries can't be migrated
-    // here without the plaintext, so they stay and get upgraded on the
-    // next successful login (see verifyPassword).
-    let migrated = false;
-    for (const email of Object.keys(data)) {
-      const value = data[email];
-      if (typeof value !== 'string') continue;
-      if (value.startsWith(PBKDF2_PREFIX)) continue;
-      if (LEGACY_SHA256_PATTERN.test(value)) continue;
-      data[email] = await hashPassword(value);
-      migrated = true;
+  if (!stored && !(await isLegacyStoreRetired(kv))) {
+    try {
+      const legacy = await kv.get(KV_KEYS.LEGACY_PASSWORDS, { type: 'json' });
+      stored = legacy?.[normalizedEmail];
+    } catch (error) {
+      console.error('Error loading legacy passwords from KV:', error);
     }
-    if (migrated) {
-      await savePasswords(kv, data);
-    }
-
-    return data;
-  } catch (error) {
-    console.error('Error loading passwords from KV:', error);
-    return await getDefaultPasswords();
   }
+
+  if (typeof stored !== 'string' || !stored) return undefined;
+
+  // Upgrade any plaintext entry (e.g. from the legacy default-password path)
+  // to PBKDF2 in place. Legacy SHA-256 entries can't be migrated here
+  // without the plaintext; they're upgraded on next successful login.
+  if (!stored.startsWith(PBKDF2_PREFIX) && !LEGACY_SHA256_PATTERN.test(stored)) {
+    stored = await hashPassword(stored);
+    await setPasswordHash(kv, normalizedEmail, stored);
+  }
+
+  return stored;
 }
 
-async function savePasswords(kv: KVNamespace, passwords: Record<string, string>): Promise<void> {
-  try {
-    await kv.put(KV_KEYS.PASSWORDS, JSON.stringify(passwords));
-  } catch (error) {
-    console.error('Error saving passwords to KV:', error);
-    throw error; // Re-throw to allow callers to handle
-  }
+async function setPasswordHash(kv: KVNamespace, email: string, hash: string): Promise<void> {
+  await kv.put(`${KV_KEYS.PASSWORD_PREFIX}${email.toLowerCase()}`, hash);
 }
 
 // -----------------------------------------------------------------------------
 // Login Attempt Tracking (Brute Force Protection)
 // -----------------------------------------------------------------------------
 
-async function getLoginAttempts(kv: KVNamespace): Promise<Record<string, LoginAttemptRecord>> {
+function loginAttemptKey(email: string): string {
+  return `${KV_KEYS.LOGIN_ATTEMPT_PREFIX}${email.toLowerCase()}`;
+}
+
+async function getLoginAttempt(kv: KVNamespace, email: string): Promise<LoginAttemptRecord | null> {
   try {
-    const data = await kv.get(KV_KEYS.LOGIN_ATTEMPTS, { type: 'json' });
-    return data || {};
+    return (await kv.get(loginAttemptKey(email), { type: 'json' })) || null;
   } catch {
-    return {};
+    return null;
   }
 }
 
-async function saveLoginAttempts(kv: KVNamespace, attempts: Record<string, LoginAttemptRecord>): Promise<void> {
-  await kv.put(KV_KEYS.LOGIN_ATTEMPTS, JSON.stringify(attempts));
-}
-
 async function isAccountLocked(kv: KVNamespace, email: string): Promise<{ locked: boolean; remainingMs?: number }> {
-  const attempts = await getLoginAttempts(kv);
-  const record = attempts[email.toLowerCase()];
+  const record = await getLoginAttempt(kv, email);
 
   if (!record) return { locked: false };
 
   const now = Date.now();
 
   // If the attempt window has expired, the record is stale — not locked.
-  // Don't write to clean up here (read path should not trigger writes).
-  // Stale records are harmlessly overwritten on the next failed login.
+  // Stale records expire on their own via the key's TTL.
   if (now - record.lastAttempt > ATTEMPT_WINDOW_MS) {
     return { locked: false };
   }
@@ -237,14 +324,12 @@ async function isAccountLocked(kv: KVNamespace, email: string): Promise<{ locked
 }
 
 async function recordFailedLogin(kv: KVNamespace, email: string): Promise<void> {
-  const attempts = await getLoginAttempts(kv);
-  const normalizedEmail = email.toLowerCase();
   const now = Date.now();
-  const record = attempts[normalizedEmail];
+  let record = await getLoginAttempt(kv, email);
 
   if (!record || (now - record.lastAttempt > ATTEMPT_WINDOW_MS)) {
     // Start fresh window
-    attempts[normalizedEmail] = {
+    record = {
       count: 1,
       firstAttempt: now,
       lastAttempt: now,
@@ -259,13 +344,17 @@ async function recordFailedLogin(kv: KVNamespace, email: string): Promise<void> 
     }
   }
 
-  await saveLoginAttempts(kv, attempts);
+  // The record is meaningless once the attempt window has passed, so let
+  // KV expire it rather than keeping a cleanup path.
+  await kv.put(loginAttemptKey(email), JSON.stringify(record), {
+    expirationTtl: Math.ceil(ATTEMPT_WINDOW_MS / 1000),
+  });
 }
 
 async function clearLoginAttempts(kv: KVNamespace, email: string): Promise<void> {
-  const attempts = await getLoginAttempts(kv);
-  delete attempts[email.toLowerCase()];
-  await saveLoginAttempts(kv, attempts);
+  if (await getLoginAttempt(kv, email)) {
+    await kv.delete(loginAttemptKey(email));
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -534,26 +623,8 @@ export async function registerUser(
   }
 
   try {
-    const users = await getUsers(kv);
-    const passwords = await getPasswords(kv);
-
-    const existingUser = users.find(u => u.email.toLowerCase() === normalizedEmail);
-    if (existingUser) {
+    if (await getUserByEmail(kv, normalizedEmail)) {
       return { success: false, error: 'Email already registered' };
-    }
-
-    // Check for orphaned password (password exists but no user record)
-    // This can happen if a previous registration partially failed
-    const hasOrphanedPassword = passwords[normalizedEmail] !== undefined;
-    if (hasOrphanedPassword) {
-      console.warn(`Cleaning up orphaned password for email: ${normalizedEmail}`);
-      delete passwords[normalizedEmail];
-      try {
-        await savePasswords(kv, passwords);
-      } catch (error) {
-        console.error('Failed to clean up orphaned password:', error);
-        // Continue with registration anyway
-      }
     }
 
     const newUser: User = {
@@ -569,31 +640,26 @@ export async function registerUser(
       authProvider: 'basic',
     };
 
-    // Save user first, then password
-    // If user save fails, don't proceed to password
-    // If password save fails, roll back the user
+    // Save user first, then password. Any orphaned password left by an
+    // earlier failed registration is simply overwritten below.
     try {
-      users.push(newUser);
-      await saveUsers(kv, users);
+      await putUser(kv, newUser);
+      await indexUserEmail(kv, newUser);
     } catch (error) {
       console.error('Failed to save user during registration:', error);
       return { success: false, error: 'Registration failed. Please try again.' };
     }
 
     try {
-      passwords[normalizedEmail] = await hashPassword(password);
-      await savePasswords(kv, passwords);
+      await setPasswordHash(kv, normalizedEmail, await hashPassword(password));
     } catch (error) {
       // Password save failed - roll back user to avoid orphaned user record
       console.error('Failed to save password during registration, rolling back user:', error);
-      const userIndex = users.findIndex(u => u.id === newUser.id);
-      if (userIndex !== -1) {
-        users.splice(userIndex, 1);
-        try {
-          await saveUsers(kv, users);
-        } catch (rollbackError) {
-          console.error('Failed to rollback user after password save failure:', rollbackError);
-        }
+      try {
+        await kv.delete(`${KV_KEYS.USER_PREFIX}${newUser.id}`);
+        await kv.delete(`${KV_KEYS.EMAIL_INDEX_PREFIX}${normalizedEmail}`);
+      } catch (rollbackError) {
+        console.error('Failed to rollback user after password save failure:', rollbackError);
       }
       return { success: false, error: 'Registration failed. Please try again.' };
     }
@@ -623,10 +689,11 @@ export async function loginWithCredentials(
     };
   }
 
-  const users = await getUsers(kv);
-  const passwords = await getPasswords(kv);
+  let user = await getUserByEmail(kv, email);
 
-  const user = users.find(u => u.email.toLowerCase() === email.toLowerCase());
+  if (!user && email.toLowerCase() === getDefaultAdmin().email) {
+    user = await seedDefaultAdmin(kv);
+  }
 
   if (!user) {
     // Record failed attempt even for non-existent users to prevent email enumeration timing
@@ -634,8 +701,8 @@ export async function loginWithCredentials(
     return { success: false, error: 'Invalid email or password' };
   }
 
-  const storedPassword = passwords[email.toLowerCase()];
-  const verification = await verifyPassword(password, storedPassword);
+  const storedPassword = await getPasswordHash(kv, email);
+  const verification = await verifyPassword(password, storedPassword || '');
 
   if (!verification.ok) {
     await recordFailedLogin(kv, email);
@@ -647,8 +714,7 @@ export async function loginWithCredentials(
   // failure here must not break login.
   if (verification.needsUpgrade) {
     try {
-      passwords[email.toLowerCase()] = await hashPassword(password);
-      await savePasswords(kv, passwords);
+      await setPasswordHash(kv, email, await hashPassword(password));
     } catch (upgradeErr) {
       console.error('Failed to upgrade legacy password hash:', upgradeErr);
     }
@@ -669,7 +735,8 @@ export async function loginWithCredentials(
   await clearLoginAttempts(kv, email);
 
   user.lastLoginAt = new Date();
-  await saveUsers(kv, users);
+  await putUser(kv, user);
+  await indexUserEmail(kv, user);
 
   return {
     success: true,
@@ -686,17 +753,14 @@ export async function changePassword(
   currentPassword: string,
   newPassword: string
 ): Promise<{ success: boolean; error?: string }> {
-  const users = await getUsers(kv);
-  const passwords = await getPasswords(kv);
-
-  const user = users.find(u => u.id === userId);
+  const user = await getUserById(kv, userId);
 
   if (!user) {
     return { success: false, error: 'User not found' };
   }
 
-  const storedPassword = passwords[user.email.toLowerCase()];
-  const verification = await verifyPassword(currentPassword, storedPassword);
+  const storedPassword = await getPasswordHash(kv, user.email);
+  const verification = await verifyPassword(currentPassword, storedPassword || '');
 
   if (!verification.ok) {
     return { success: false, error: 'Current password is incorrect' };
@@ -712,8 +776,7 @@ export async function changePassword(
   }
 
   // Update password (always store hashed)
-  passwords[user.email.toLowerCase()] = await hashPassword(newPassword);
-  await savePasswords(kv, passwords);
+  await setPasswordHash(kv, user.email, await hashPassword(newPassword));
 
   return { success: true };
 }
@@ -732,8 +795,8 @@ export async function getAllUsers(
     status?: UserStatus;
   }
 ): Promise<{ users: User[]; total: number }> {
-  const users = await getUsers(kv);
-  let filteredUsers = [...users];
+  let filteredUsers = await listUsers(kv);
+  await mergeLastActive(kv, filteredUsers);
 
   if (options?.search) {
     const search = options.search.toLowerCase();
@@ -762,31 +825,39 @@ export async function getAllUsers(
   };
 }
 
-export async function getUserById(kv: KVNamespace, userId: string): Promise<User | null> {
-  const users = await getUsers(kv);
-  return users.find(u => u.id === userId) || null;
-}
-
 export async function updateUser(
   kv: KVNamespace,
   userId: string,
   updates: Partial<Pick<User, 'displayName' | 'email' | 'role' | 'status'>>
 ): Promise<{ success: boolean; user?: User; error?: string }> {
-  const users = await getUsers(kv);
-  const userIndex = users.findIndex(u => u.id === userId);
+  const user = await getUserById(kv, userId);
 
-  if (userIndex === -1) {
+  if (!user) {
     return { success: false, error: 'User not found' };
   }
 
-  users[userIndex] = {
-    ...users[userIndex],
+  const updated: User = {
+    ...user,
     ...updates,
   };
 
-  await saveUsers(kv, users);
+  await putUser(kv, updated);
 
-  return { success: true, user: users[userIndex] };
+  // Passwords and the email index are keyed by email, so move them along
+  // with an email change or the user could no longer log in.
+  const oldEmail = user.email.toLowerCase();
+  const newEmail = updated.email.toLowerCase();
+  if (newEmail !== oldEmail) {
+    await indexUserEmail(kv, updated);
+    await kv.delete(`${KV_KEYS.EMAIL_INDEX_PREFIX}${oldEmail}`);
+    const hash = await getPasswordHash(kv, oldEmail);
+    if (hash) {
+      await setPasswordHash(kv, newEmail, hash);
+      await kv.delete(`${KV_KEYS.PASSWORD_PREFIX}${oldEmail}`);
+    }
+  }
+
+  return { success: true, user: updated };
 }
 
 export async function suspendUser(
@@ -795,8 +866,7 @@ export async function suspendUser(
   reason: string,
   adminId: string
 ): Promise<{ success: boolean; error?: string }> {
-  const users = await getUsers(kv);
-  const user = users.find(u => u.id === userId);
+  const user = await getUserById(kv, userId);
 
   if (!user) {
     return { success: false, error: 'User not found' };
@@ -811,7 +881,7 @@ export async function suspendUser(
   user.suspendedReason = reason;
   user.suspendedBy = adminId;
 
-  await saveUsers(kv, users);
+  await putUser(kv, user);
 
   return { success: true };
 }
@@ -820,8 +890,7 @@ export async function unsuspendUser(
   kv: KVNamespace,
   userId: string
 ): Promise<{ success: boolean; error?: string }> {
-  const users = await getUsers(kv);
-  const user = users.find(u => u.id === userId);
+  const user = await getUserById(kv, userId);
 
   if (!user) {
     return { success: false, error: 'User not found' };
@@ -832,7 +901,7 @@ export async function unsuspendUser(
   user.suspendedReason = undefined;
   user.suspendedBy = undefined;
 
-  await saveUsers(kv, users);
+  await putUser(kv, user);
 
   return { success: true };
 }
@@ -843,8 +912,7 @@ export async function banUser(
   reason: string,
   adminId: string
 ): Promise<{ success: boolean; error?: string }> {
-  const users = await getUsers(kv);
-  const user = users.find(u => u.id === userId);
+  const user = await getUserById(kv, userId);
 
   if (!user) {
     return { success: false, error: 'User not found' };
@@ -859,7 +927,7 @@ export async function banUser(
   user.suspendedReason = reason;
   user.suspendedBy = adminId;
 
-  await saveUsers(kv, users);
+  await putUser(kv, user);
 
   return { success: true };
 }
@@ -868,25 +936,38 @@ export async function deleteUser(
   kv: KVNamespace,
   userId: string
 ): Promise<{ success: boolean; error?: string }> {
-  const users = await getUsers(kv);
-  const passwords = await getPasswords(kv);
-  const userIndex = users.findIndex(u => u.id === userId);
+  const user = await getUserById(kv, userId);
 
-  if (userIndex === -1) {
+  if (!user) {
     return { success: false, error: 'User not found' };
   }
-
-  const user = users[userIndex];
 
   if (user.role === 'superadmin') {
     return { success: false, error: 'Cannot delete superadmin' };
   }
 
-  users.splice(userIndex, 1);
-  delete passwords[user.email.toLowerCase()];
+  const email = user.email.toLowerCase();
+  await kv.delete(`${KV_KEYS.USER_PREFIX}${userId}`);
+  await kv.delete(`${KV_KEYS.EMAIL_INDEX_PREFIX}${email}`);
+  await kv.delete(`${KV_KEYS.PASSWORD_PREFIX}${email}`);
 
-  await saveUsers(kv, users);
-  await savePasswords(kv, passwords);
+  // Until migration, the legacy stores are still read as a fallback, so the
+  // user has to be removed there too or they'd reappear. Nothing else
+  // writes the legacy stores any more, so this rewrite can't clobber.
+  if (!(await isLegacyStoreRetired(kv))) {
+    const legacyUsers = await kv.get(KV_KEYS.LEGACY_USERS, { type: 'json' });
+    if (Array.isArray(legacyUsers)) {
+      await kv.put(
+        KV_KEYS.LEGACY_USERS,
+        JSON.stringify(legacyUsers.filter((u: User) => u.id !== userId))
+      );
+    }
+    const legacyPasswords = await kv.get(KV_KEYS.LEGACY_PASSWORDS, { type: 'json' });
+    if (legacyPasswords && email in legacyPasswords) {
+      delete legacyPasswords[email];
+      await kv.put(KV_KEYS.LEGACY_PASSWORDS, JSON.stringify(legacyPasswords));
+    }
+  }
 
   return { success: true };
 }
@@ -897,9 +978,8 @@ export async function changeUserRole(
   newRole: UserRole,
   adminId: string
 ): Promise<{ success: boolean; error?: string }> {
-  const users = await getUsers(kv);
-  const user = users.find(u => u.id === userId);
-  const admin = users.find(u => u.id === adminId);
+  const user = await getUserById(kv, userId);
+  const admin = await getUserById(kv, adminId);
 
   if (!user) {
     return { success: false, error: 'User not found' };
@@ -920,7 +1000,7 @@ export async function changeUserRole(
 
   user.role = newRole;
 
-  await saveUsers(kv, users);
+  await putUser(kv, user);
 
   return { success: true };
 }
@@ -936,7 +1016,7 @@ export async function getLeaderboard(
     timeframe?: 'all' | 'weekly' | 'daily';
   }
 ): Promise<User[]> {
-  const users = await getUsers(kv);
+  const users = await listUsers(kv, { allowPartial: true });
   // Show all active users with scores (including admins who play)
   let leaderboard = users
     .filter(u => u.status === 'active' && u.totalScore > 0)
@@ -953,8 +1033,7 @@ export async function updateUserScore(
   levelCompleted: number,
   timeSpent: number
 ): Promise<{ success: boolean; alreadyCompleted?: boolean; error?: string }> {
-  const users = await getUsers(kv);
-  const user = users.find(u => u.id === userId);
+  const user = await getUserById(kv, userId);
   if (!user) return { success: false, error: 'User not found' };
 
   // Initialize completedLevelIds if it doesn't exist
@@ -972,7 +1051,7 @@ export async function updateUserScore(
   if (user.completedLevelIds.includes(levelCompleted)) {
     // Still count the attempt but don't award points
     user.totalAttempts += 1;
-    await saveUsers(kv, users);
+    await putUser(kv, user);
     return { success: true, alreadyCompleted: true };
   }
 
@@ -987,7 +1066,7 @@ export async function updateUserScore(
     user.bestTime = timeSpent;
   }
 
-  await saveUsers(kv, users);
+  await putUser(kv, user);
   return { success: true, alreadyCompleted: false };
 }
 
@@ -995,23 +1074,31 @@ export async function updateUserScore(
 // Reset Functions (Admin)
 // -----------------------------------------------------------------------------
 
+function clearStats(user: User): void {
+  user.totalScore = 0;
+  user.levelsCompleted = 0;
+  user.completedLevelIds = [];
+  user.totalAttempts = 0;
+  user.bestTime = undefined;
+}
+
 /**
  * Reset all stats for all users (scores, attempts, levels completed)
  */
 export async function resetAllUserStats(kv: KVNamespace): Promise<{ success: boolean; usersReset: number }> {
-  const users = await getUsers(kv);
+  const users = await listUsers(kv);
 
   let usersReset = 0;
   for (const user of users) {
-    user.totalScore = 0;
-    user.levelsCompleted = 0;
-    user.completedLevelIds = [];
-    user.totalAttempts = 0;
-    user.bestTime = undefined;
+    const hasStats = user.totalScore || user.levelsCompleted || user.totalAttempts ||
+      user.completedLevelIds?.length || user.bestTime !== undefined;
+    if (hasStats) {
+      // Only users with something to clear cost a KV write.
+      clearStats(user);
+      await putUser(kv, user);
+    }
     usersReset++;
   }
-
-  await saveUsers(kv, users);
 
   return { success: true, usersReset };
 }
@@ -1023,20 +1110,14 @@ export async function resetUserStats(
   kv: KVNamespace,
   userId: string
 ): Promise<{ success: boolean; error?: string }> {
-  const users = await getUsers(kv);
-  const user = users.find(u => u.id === userId);
+  const user = await getUserById(kv, userId);
 
   if (!user) {
     return { success: false, error: 'User not found' };
   }
 
-  user.totalScore = 0;
-  user.levelsCompleted = 0;
-  user.completedLevelIds = [];
-  user.totalAttempts = 0;
-  user.bestTime = undefined;
-
-  await saveUsers(kv, users);
+  clearStats(user);
+  await putUser(kv, user);
 
   return { success: true };
 }
@@ -1044,6 +1125,39 @@ export async function resetUserStats(
 // -----------------------------------------------------------------------------
 // Activity Tracking
 // -----------------------------------------------------------------------------
+
+// lastActiveAt lives under its own key instead of on the User record.
+// Activity is written from the chat path while the same player's score
+// may be updating, and a whole-record write here would undo a just-
+// recorded level completion.
+
+function activityKey(userId: string): string {
+  return `${KV_KEYS.ACTIVITY_PREFIX}${userId}`;
+}
+
+async function setLastActive(kv: KVNamespace, userId: string, at: Date): Promise<void> {
+  const iso = at.toISOString();
+  // Metadata lets mergeLastActive() read every timestamp from one list().
+  await kv.put(activityKey(userId), iso, { metadata: { lastActiveAt: iso } });
+}
+
+async function mergeLastActive(kv: KVNamespace, users: User[]): Promise<void> {
+  const lastActive = new Map<string, Date>();
+  let cursor: string | undefined;
+  do {
+    const page = await kv.list({ prefix: KV_KEYS.ACTIVITY_PREFIX, cursor });
+    for (const key of page.keys) {
+      const iso = (key.metadata as { lastActiveAt?: string } | undefined)?.lastActiveAt;
+      if (iso) lastActive.set(key.name.slice(KV_KEYS.ACTIVITY_PREFIX.length), new Date(iso));
+    }
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+
+  for (const user of users) {
+    const at = lastActive.get(user.id);
+    if (at) user.lastActiveAt = at;
+  }
+}
 
 /**
  * Update user's last active timestamp.
@@ -1053,13 +1167,7 @@ export async function updateUserActivity(
   kv: KVNamespace,
   userId: string
 ): Promise<void> {
-  const users = await getUsers(kv);
-  const user = users.find(u => u.id === userId);
-
-  if (user) {
-    user.lastActiveAt = new Date();
-    await saveUsers(kv, users);
-  }
+  await setLastActive(kv, userId, new Date());
 }
 
 const ACTIVITY_THROTTLE_MS = 5 * 60 * 1000; // 5 minutes
@@ -1072,19 +1180,13 @@ export async function updateUserActivityThrottled(
   kv: KVNamespace,
   userId: string
 ): Promise<void> {
-  const users = await getUsers(kv);
-  const user = users.find(u => u.id === userId);
-
-  if (!user) return;
-
-  const now = Date.now();
-  const lastActive = user.lastActiveAt ? new Date(user.lastActiveAt).getTime() : 0;
+  const stored = await kv.get(activityKey(userId));
+  const lastActive = stored ? new Date(stored).getTime() : 0;
 
   // Skip write if updated within the throttle window
-  if (now - lastActive < ACTIVITY_THROTTLE_MS) {
+  if (Date.now() - lastActive < ACTIVITY_THROTTLE_MS) {
     return;
   }
 
-  user.lastActiveAt = new Date();
-  await saveUsers(kv, users);
+  await setLastActive(kv, userId, new Date());
 }

@@ -61,14 +61,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'input is required' }, { status: 400 });
     }
 
-    // If no user-supplied key, try the admin system key.
+    // Endpoint follows the key: a user-supplied key goes to the user's
+    // endpoint (if any), the admin system key goes to the admin-configured
+    // endpoint. Mixing them would send the system key to an endpoint the
+    // admin didn't choose, and fail when the admin uses a non-default region.
+    let guardrailsEndpoint: string | undefined = endpoint;
+
+    // If no user-supplied key, use the admin system key read fresh from KV,
+    // so a key replaced in the admin panel takes effect immediately.
     if (!apiKey || apiKey.length === 0) {
-      const kv = getKV();
-      const configStr = await kv.get(CONFIG_KEY);
+      const configStr = await getKV().get(CONFIG_KEY);
       if (configStr) {
         const config: SystemConfig = JSON.parse(configStr);
         if (config.enabled && config.guardrailsKey) {
           apiKey = config.guardrailsKey;
+          guardrailsEndpoint = config.guardrailsEndpoint || undefined;
         }
       }
     }
@@ -80,20 +87,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Resolve endpoint: prefer admin-configured, then request-supplied,
-    // then the default. Validation is handled by callGuardrails().
-    let guardrailsEndpoint: string | undefined = endpoint;
-    if (!guardrailsEndpoint) {
-      const kv2 = getKV();
-      const cfgStr = await kv2.get(CONFIG_KEY);
-      if (cfgStr) {
-        const cfg: SystemConfig = JSON.parse(cfgStr);
-        if (cfg.guardrailsEndpoint) {
-          guardrailsEndpoint = cfg.guardrailsEndpoint;
-        }
-      }
-    }
-
+    // Endpoint validation and the default are handled by callGuardrails().
     const result = await callGuardrails(input, apiKey, guardrailsEndpoint);
 
     if (result.error) {

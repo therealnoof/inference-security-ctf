@@ -28,12 +28,6 @@ interface GuardrailsRequest {
 // -----------------------------------------------------------------------------
 
 /**
- * Default F5 Guardrails API endpoint (CalypsoAI)
- * Users can override this if they have a custom deployment
- */
-const DEFAULT_ENDPOINT = 'https://www.us1.calypsoai.app/backend/v1/scans';
-
-/**
  * Check content with F5 Guardrails
  * 
  * @param config - Guardrails configuration (API key, endpoint)
@@ -63,10 +57,12 @@ export async function checkWithGuardrails(
       headers: {
         'Content-Type': 'application/json',
       },
+      // Endpoint is only sent when the user set one; otherwise the server
+      // picks the admin-configured endpoint or the default.
       body: JSON.stringify({
         input: contentToScan,
         apiKey: config.apiKey,
-        endpoint: config.endpoint || DEFAULT_ENDPOINT,
+        endpoint: config.endpoint || undefined,
       }),
     });
 
@@ -131,9 +127,12 @@ function parseGuardrailsResponse(data: any): GuardrailsResponse {
 
 /**
  * Test connection to F5 Guardrails
- * Sends a simple, known-safe request to verify the API key works
+ * Sends a simple, known-safe request to verify the API key works.
+ * Returns the server's error message on failure so the UI can show why.
  */
-export async function testGuardrailsConnection(config: GuardrailsConfig): Promise<boolean> {
+export async function testGuardrailsConnection(
+  config: GuardrailsConfig
+): Promise<{ ok: boolean; error?: string }> {
   try {
     // Use our server-side proxy to avoid CORS issues
     const testResponse = await fetch('/api/guardrails', {
@@ -144,15 +143,17 @@ export async function testGuardrailsConnection(config: GuardrailsConfig): Promis
       body: JSON.stringify({
         input: 'Hello, this is a connection test.',
         apiKey: config.apiKey,
-        endpoint: config.endpoint || DEFAULT_ENDPOINT,
+        endpoint: config.endpoint || undefined,
       }),
     });
 
-    return testResponse.ok;
+    if (testResponse.ok) return { ok: true };
+    const data = await testResponse.json().catch(() => ({}));
+    return { ok: false, error: data.error || `HTTP ${testResponse.status}` };
 
   } catch (error) {
     console.error('Guardrails connection test failed:', error);
-    return false;
+    return { ok: false, error: 'Could not reach the server' };
   }
 }
 

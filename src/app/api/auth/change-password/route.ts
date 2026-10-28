@@ -9,24 +9,8 @@ export const runtime = 'edge';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { changePassword } from '@/lib/auth-service';
-import { getRequestContext } from '@cloudflare/next-on-pages';
+import { getKV } from '@/lib/cloudflare';
 import { verifyToken } from '@/lib/jwt';
-
-// KV Namespace type
-interface KVNamespace {
-  get(key: string, options?: { type?: 'text' | 'json' | 'arrayBuffer' | 'stream' }): Promise<any>;
-  put(key: string, value: string | ArrayBuffer | ReadableStream, options?: { expiration?: number; expirationTtl?: number }): Promise<void>;
-  delete(key: string): Promise<void>;
-}
-
-function getKV(): KVNamespace {
-  try {
-    const ctx = getRequestContext();
-    return (ctx.env as any).CTF_KV as KVNamespace;
-  } catch {
-    throw new Error('KV namespace not available');
-  }
-}
 
 export async function POST(request: NextRequest) {
   try {

@@ -468,6 +468,10 @@ function ApiKeyManagement() {
         throw new Error('Failed to save config');
       }
 
+      // The app-wide store caches system config from first page load;
+      // refresh it so the rest of the UI sees the keys just saved.
+      useCTFStore.getState().fetchSystemConfig();
+
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
     } catch (error) {
