@@ -8,7 +8,7 @@
 export const runtime = 'edge';
 
 import { NextRequest, NextResponse } from "next/server";
-import { loginWithCredentials, registerUser } from "@/lib/auth-service";
+import { loginWithCredentials, registerUser, getUserByEmail } from "@/lib/auth-service";
 import { getKV, getEnv } from "@/lib/cloudflare";
 import { createToken, verifyToken } from "@/lib/jwt";
 
@@ -142,8 +142,7 @@ export async function GET(request: NextRequest) {
       const kv = getKV();
 
       // Try to find existing user by email
-      const { users } = await import('@/lib/auth-service').then(m => m.getAllUsers(kv));
-      let user = users.find(u => u.email.toLowerCase() === userInfo.email.toLowerCase());
+      let user = await getUserByEmail(kv, userInfo.email);
 
       if (!user) {
         // Register new user from Auth0

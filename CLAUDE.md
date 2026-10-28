@@ -30,6 +30,7 @@ These MUST be set in Cloudflare environment (Pages > Settings > Environment Vari
 
 ### Cloudflare KV Limitations
 - KV is eventually consistent — not strongly consistent
+- Never store many users' data in one key and read-modify-write it: concurrent requests silently overwrite each other (this lost players' level completions). One key per record.
 - No native transactions or atomic compare-and-set
 - Use application-level locking (TTL-based KV keys) for read-modify-write patterns
 - Lock keys use prefix `ctf:reg-lock:` with `expirationTtl` for auto-cleanup
@@ -59,9 +60,12 @@ These MUST be set in Cloudflare environment (Pages > Settings > Environment Vari
 
 | Key | Contents |
 |---|---|
-| `ctf:users` | JSON array of User objects |
-| `ctf:passwords` | JSON map of `email → hashed_password` |
-| `ctf:login-attempts` | JSON map of `email → LoginAttemptRecord` |
+| `ctf:user:{id}` | User JSON; KV metadata holds the same record so `list()` can build the leaderboard/admin list without per-user gets |
+| `ctf:user-email:{email}` | User id (email lookup index) |
+| `ctf:password:{email}` | Password hash (PBKDF2) |
+| `ctf:login-attempt:{email}` | LoginAttemptRecord (30 min TTL) |
+| `ctf:user-active:{id}` | lastActiveAt ISO timestamp (kept off the User record so activity writes can't clobber score updates) |
+| `ctf:schema-version` | `2` once `scripts/migrate-kv-per-user.mjs` has run; until then the legacy `ctf:users` / `ctf:passwords` keys are read as a fallback (never written) |
 | `ctf:audit-log` | JSON array of AdminAction entries (max 500, FIFO) |
 | `ctf:system-config` | JSON SystemConfig (enabled, guardrailsKey, guardrailsEndpoint) |
 | `ctf:reg-lock:{email}` | Temporary registration lock (30s TTL) |

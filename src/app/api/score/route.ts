@@ -91,6 +91,16 @@ export async function POST(request: NextRequest) {
 
     const result = await updateUserScore(kv, userId, points, levelCompleted, boundedTime);
 
+    // A refused completion (e.g. previous level not recorded) must not look
+    // like success, or the client unlocks the next level locally while the
+    // server never credits it.
+    if (!result.success) {
+      return NextResponse.json(
+        { error: result.error || 'Failed to record level completion' },
+        { status: 409 }
+      );
+    }
+
     return NextResponse.json({
       success: result.success,
       alreadyCompleted: result.alreadyCompleted,
