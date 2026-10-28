@@ -81,6 +81,7 @@ export function SettingsPanel() {
   const [adminProvider, setAdminProvider] = useState<string>('');
   const [adminModel, setAdminModel] = useState<string>('');
   const [guardrailsVisible, setGuardrailsVisible] = useState(false);
+  const [guardrailsTestError, setGuardrailsTestError] = useState<string | null>(null);
 
   // Password change state
   const [currentPassword, setCurrentPassword] = useState('');
@@ -131,9 +132,11 @@ export function SettingsPanel() {
   // Test Guardrails connection
   const handleTestGuardrailsConnection = async () => {
     setGuardrailsConnectionStatus('testing');
+    setGuardrailsTestError(null);
     const effectiveConfig = getEffectiveGuardrailsConfig();
-    const success = await testGuardrailsConnection(effectiveConfig);
-    setGuardrailsConnectionStatus(success ? 'connected' : 'error');
+    const result = await testGuardrailsConnection(effectiveConfig);
+    setGuardrailsConnectionStatus(result.ok ? 'connected' : 'error');
+    setGuardrailsTestError(result.ok ? null : result.error || null);
   };
 
   // Handle password change
@@ -679,6 +682,9 @@ export function SettingsPanel() {
                       'Test Guardrails Connection'
                     )}
                   </Button>
+                  {guardrailsConnectionStatus === 'error' && guardrailsTestError && (
+                    <p className="text-xs text-destructive">{guardrailsTestError}</p>
+                  )}
                 </>
               )}
             </section>
