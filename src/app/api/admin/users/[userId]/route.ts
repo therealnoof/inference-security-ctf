@@ -18,6 +18,7 @@ import {
   banUser,
   deleteUser,
   changeUserRole,
+  adminSetPassword,
   logAdminAction
 } from "@/lib/auth-service";
 import { getKV } from "@/lib/cloudflare";
@@ -162,6 +163,12 @@ export async function PATCH(
         result = await updateUser(kv, userId, { displayName, email });
         break;
 
+      case 'set_password':
+        // Role hierarchy is already enforced above. The password itself is
+        // read straight from the body and never reaches the audit log.
+        result = await adminSetPassword(kv, userId, body.newPassword);
+        break;
+
       default:
         return NextResponse.json(
           { error: `Unknown action: ${action}` },
@@ -180,7 +187,7 @@ export async function PATCH(
     logAdminAction(kv, {
       adminId: auth.adminId!,
       adminEmail: auth.adminEmail || '',
-      action: `${action}_user`,
+      action: action === 'set_password' ? 'set_user_password' : `${action}_user`,
       targetType: 'user',
       targetId: userId,
       details: { action, reason, newRole, displayName, email, targetEmail: targetUser.email },

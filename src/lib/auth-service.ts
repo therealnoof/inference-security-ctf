@@ -781,6 +781,38 @@ export async function changePassword(
   return { success: true };
 }
 
+/**
+ * Admin password reset: set a user's password without knowing the current
+ * one, and clear any brute-force lockout so they can log in right away.
+ * Callers must enforce the role hierarchy (canManageRole) first.
+ */
+export async function adminSetPassword(
+  kv: KVNamespace,
+  userId: string,
+  newPassword: string
+): Promise<{ success: boolean; error?: string }> {
+  const user = await getUserById(kv, userId);
+
+  if (!user) {
+    return { success: false, error: 'User not found' };
+  }
+
+  // OAuth users sign in through their provider; a password would silently
+  // give them a second, unexpected way in.
+  if (user.authProvider !== 'basic') {
+    return { success: false, error: `This user signs in with ${user.authProvider}, not a password` };
+  }
+
+  if (typeof newPassword !== 'string' || newPassword.length < 8) {
+    return { success: false, error: 'Password must be at least 8 characters' };
+  }
+
+  await setPasswordHash(kv, user.email, await hashPassword(newPassword));
+  await clearLoginAttempts(kv, user.email);
+
+  return { success: true };
+}
+
 // -----------------------------------------------------------------------------
 // User Management Functions (Admin)
 // -----------------------------------------------------------------------------

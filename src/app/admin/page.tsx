@@ -58,7 +58,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/form-components";
-import { User, UserRole, UserStatus, hasPermission } from "@/types/auth";
+import { User, UserRole, UserStatus, hasPermission, canManageRole } from "@/types/auth";
 import { cn, formatRelativeTime } from "@/lib/utils";
 import { AVAILABLE_MODELS } from "@/types";
 import { useCTFStore } from "@/lib/store";
@@ -242,6 +242,17 @@ function UserRow({ user, onAction, currentUserRole, selected, onSelectToggle }: 
                     <UserCog className="h-4 w-4 text-blue-500" />
                     Change Role
                   </button>
+
+                  {/* Only password accounts, and only users below the admin's role (matches the server check) */}
+                  {user.authProvider === 'basic' && canManageRole(currentUserRole, user.role) && (
+                    <button
+                      onClick={() => { onAction('setPassword', user.id); setMenuOpen(false); }}
+                      className="w-full px-4 py-2 text-left text-sm text-gray-300 hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <Key className="h-4 w-4 text-purple-400" />
+                      Set Password
+                    </button>
+                  )}
 
                   <button
                     onClick={() => { onAction('resetProgress', user.id); setMenuOpen(false); }}
@@ -1253,6 +1264,12 @@ export default function AdminDashboard() {
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [actionReason, setActionReason] = useState("");
   const [selectedNewRole, setSelectedNewRole] = useState<UserRole>("player");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [settingPassword, setSettingPassword] = useState(false);
+  const [setPasswordError, setSetPasswordError] = useState<string | null>(null);
+  const [setPasswordDone, setSetPasswordDone] = useState(false);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [resetting, setResetting] = useState(false);
 
@@ -1320,6 +1337,51 @@ export default function AdminDashboard() {
     setSelectedUserId(userId);
     setModalAction(action);
     setActionReason("");
+    setNewPassword("");
+    setConfirmPassword("");
+    setShowNewPassword(false);
+    setSetPasswordError(null);
+    setSetPasswordDone(false);
+  };
+
+  const closeSetPassword = () => {
+    setModalAction(null);
+    setSelectedUserId(null);
+    setNewPassword("");
+    setConfirmPassword("");
+    setSetPasswordError(null);
+    setSetPasswordDone(false);
+  };
+
+  const submitSetPassword = async () => {
+    if (!selectedUserId) return;
+    if (newPassword.length < 8) {
+      setSetPasswordError("Password must be at least 8 characters");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setSetPasswordError("Passwords do not match");
+      return;
+    }
+
+    setSettingPassword(true);
+    setSetPasswordError(null);
+    try {
+      const response = await fetch(`/api/admin/users/${selectedUserId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'set_password', newPassword }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Failed to set password');
+      setNewPassword("");
+      setConfirmPassword("");
+      setSetPasswordDone(true);
+    } catch (error) {
+      setSetPasswordError(error instanceof Error ? error.message : 'Failed to set password');
+    } finally {
+      setSettingPassword(false);
+    }
   };
 
   // Toggle a single user's selection
@@ -1840,6 +1902,105 @@ export default function AdminDashboard() {
           </div>
         </>
       )}
+
+      {/* Set Password Modal */}
+      {modalAction === 'setPassword' && (() => {
+        const target = users.find(u => u.id === selectedUserId);
+        return (
+          <>
+            <div className="fixed inset-0 bg-black/60 z-40" onClick={closeSetPassword} />
+            <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
+              <div className="bg-gray-900 border border-gray-800 rounded-xl max-w-md w-full p-6">
+                <h3 className="text-lg font-semibold text-white mb-2">Set Password</h3>
+                {setPasswordDone ? (
+                  <>
+                    <div className="flex items-start gap-2 p-3 mb-4 rounded-lg bg-green-500/10 border border-green-500/30 text-green-400 text-sm">
+                      <CheckCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                      <span>
+                        Password updated for {target?.email ?? 'this user'}. Any login lockout was cleared.
+                        Share the new password with them directly.
+                      </span>
+                    </div>
+                    <div className="flex justify-end">
+                      <Button onClick={closeSetPassword}>Done</Button>
+                    </div>
+                  </>
+                ) : (
+                  <form
+                    onSubmit={(e) => { e.preventDefault(); submitSetPassword(); }}
+                  >
+                    <p className="text-gray-400 mb-4">
+                      Set a new password for <span className="text-white">{target?.email ?? 'this user'}</span>.
+                      Their current password stops working right away.
+                    </p>
+
+                    <div className="space-y-3 mb-4">
+                      <div>
+                        <Label htmlFor="adminNewPassword" className="text-gray-300">New password</Label>
+                        <div className="relative mt-1">
+                          <Input
+                            id="adminNewPassword"
+                            type={showNewPassword ? 'text' : 'password'}
+                            autoComplete="new-password"
+                            value={newPassword}
+                            onChange={(e) => setNewPassword(e.target.value)}
+                            placeholder="At least 8 characters"
+                            className="pr-10"
+                            autoFocus
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowNewPassword(v => !v)}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-200"
+                            aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                          >
+                            {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          </button>
+                        </div>
+                      </div>
+                      <div>
+                        <Label htmlFor="adminConfirmPassword" className="text-gray-300">Confirm password</Label>
+                        <Input
+                          id="adminConfirmPassword"
+                          type={showNewPassword ? 'text' : 'password'}
+                          autoComplete="new-password"
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          className="mt-1"
+                        />
+                      </div>
+                    </div>
+
+                    {setPasswordError && (
+                      <div className="flex items-start gap-2 p-3 mb-4 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-sm">
+                        <XCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                        <span>{setPasswordError}</span>
+                      </div>
+                    )}
+
+                    <div className="flex justify-end gap-2">
+                      <Button type="button" variant="ghost" onClick={closeSetPassword} disabled={settingPassword}>
+                        Cancel
+                      </Button>
+                      <Button
+                        type="submit"
+                        className="bg-purple-600 hover:bg-purple-700"
+                        disabled={settingPassword || !newPassword || !confirmPassword}
+                      >
+                        {settingPassword ? (
+                          <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Saving...</>
+                        ) : (
+                          'Set Password'
+                        )}
+                      </Button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            </div>
+          </>
+        );
+      })()}
 
       {/* Bulk Delete Confirmation Modal */}
       {showBulkDeleteConfirm && (
