@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
       const all = await listAllSuccessfulPrompts(kv, { userId, levelId });
 
       // Audit-log every export — the data is potentially sensitive.
-      logAdminAction(kv, {
+      await logAdminAction(kv, {
         adminId: auth.payload.id,
         adminEmail: auth.payload.email,
         action: 'export_successful_prompts',
@@ -93,7 +93,7 @@ export async function GET(request: NextRequest) {
     const page = await listSuccessfulPrompts(kv, { cursor, limit, userId, levelId });
 
     // Audit-log dashboard reads too (no PII in the log itself).
-    logAdminAction(kv, {
+    await logAdminAction(kv, {
       adminId: auth.payload.id,
       adminEmail: auth.payload.email,
       action: 'view_successful_prompts',

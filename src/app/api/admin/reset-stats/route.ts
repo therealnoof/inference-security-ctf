@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: result.error }, { status: 400 });
       }
 
-      logAdminAction(kv, {
+      await logAdminAction(kv, {
         adminId: auth.adminId!,
         adminEmail: auth.adminEmail || '',
         action: 'reset_user_stats',
@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
       // Reset all users
       const result = await resetAllUserStats(kv);
 
-      logAdminAction(kv, {
+      await logAdminAction(kv, {
         adminId: auth.adminId!,
         adminEmail: auth.adminEmail || '',
         action: 'reset_all_stats',

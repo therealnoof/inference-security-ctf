@@ -121,7 +121,7 @@ export async function POST(request: NextRequest) {
     await kv.put(CONFIG_KEY, JSON.stringify(config));
 
     // Audit log the config change (don't log actual key values)
-    logAdminAction(kv, {
+    await logAdminAction(kv, {
       adminId: postPayload!.id,
       adminEmail: postPayload!.email,
       action: 'update_system_config',

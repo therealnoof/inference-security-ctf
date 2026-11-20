@@ -159,7 +159,7 @@ export async function POST(request: NextRequest) {
       }
 
       // Audit log the bulk action
-      logAdminAction(kv, {
+      await logAdminAction(kv, {
         adminId: auth.userId!,
         adminEmail: auth.userEmail || '',
         action: `bulk_${action}`,

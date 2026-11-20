@@ -184,7 +184,7 @@ export async function PATCH(
     }
 
     // Audit log the action
-    logAdminAction(kv, {
+    await logAdminAction(kv, {
       adminId: auth.adminId!,
       adminEmail: auth.adminEmail || '',
       action: action === 'set_password' ? 'set_user_password' : `${action}_user`,
@@ -245,7 +245,7 @@ export async function DELETE(
     }
 
     // Audit log the deletion
-    logAdminAction(kv, {
+    await logAdminAction(kv, {
       adminId: auth.adminId!,
       adminEmail: auth.adminEmail || '',
       action: 'delete_user',
