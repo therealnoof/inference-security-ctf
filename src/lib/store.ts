@@ -88,7 +88,7 @@ interface CTFStore {
 const defaultLLMConfig: LLMConfig = {
   provider: 'anthropic',
   apiKey: '',
-  model: 'claude-sonnet-4-5-20250929',
+  model: 'claude-sonnet-5-5',
   temperature: 0.7,
   maxTokens: 1024,
 };
@@ -392,7 +392,7 @@ export const getEffectiveLLMConfig = () => {
     if (hasKey) {
       // Use admin-configured model, or fall back to first available for the provider
       const defaultModel = systemConfig.defaultModel || (
-        systemConfig.defaultProvider === 'anthropic' ? 'claude-sonnet-4-5-20250929' :
+        systemConfig.defaultProvider === 'anthropic' ? 'claude-sonnet-5-5' :
         systemConfig.defaultProvider === 'gemini' ? 'gemini-2.5-flash' :
         systemConfig.defaultProvider === 'xai' ? 'grok-3-fast' :
         userConfig.model

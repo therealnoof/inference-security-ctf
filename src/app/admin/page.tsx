@@ -426,7 +426,7 @@ function ApiKeyManagement() {
     xaiKey: '',
     guardrailsKey: '',
     defaultProvider: 'anthropic',
-    defaultModel: 'claude-sonnet-4-5-20250929',
+    defaultModel: 'claude-sonnet-5-5',
     enabled: false,
     guardrailsVisible: false,
     guardrailsLevel6Enforced: false,

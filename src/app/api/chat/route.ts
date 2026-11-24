@@ -182,7 +182,7 @@ export async function POST(request: NextRequest) {
     // --- Call the configured LLM ---
     let content = '';
     if (effectiveProvider === 'anthropic') {
-      const effectiveModel = model || systemDefaultModel || 'claude-sonnet-4-5-20250929';
+      const effectiveModel = model || systemDefaultModel || 'claude-sonnet-5-5';
       const response = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: {

@@ -802,7 +802,7 @@ paths:
                 model:
                   type: string
                   description: "Model identifier (uses system default if not provided)"
-                  example: "claude-sonnet-4-5-20250929"
+                  example: "claude-sonnet-5-5"
                 temperature:
                   type: number
                   minimum: 0
@@ -992,7 +992,7 @@ paths:
                   value:
                     enabled: true
                     defaultProvider: "anthropic"
-                    defaultModel: "claude-sonnet-4-5-20250929"
+                    defaultModel: "claude-sonnet-5-5"
                     anthropicKey: "sk-ant-..."
                     guardrailsKey: "grl-..."
                 nonAdmin:
@@ -1000,7 +1000,7 @@ paths:
                   value:
                     enabled: true
                     defaultProvider: "anthropic"
-                    defaultModel: "claude-sonnet-4-5-20250929"
+                    defaultModel: "claude-sonnet-5-5"
                     hasAnthropicKey: true
                     hasGeminiKey: false
                     hasXaiKey: false
