@@ -15,7 +15,7 @@ export const runtime = 'edge';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getKV } from '@/lib/cloudflare';
-import { XAI_DEFAULT_MODEL } from '@/types';
+import { XAI_DEFAULT_MODEL, GEMINI_DEFAULT_MODEL } from '@/types';
 import { updateUserActivityThrottled } from '@/lib/auth-service';
 import { verifyToken, createCompletionToken } from '@/lib/jwt';
 import { checkRateLimit, tooManyRequestsResponse } from '@/lib/rate-limit';
@@ -210,7 +210,7 @@ export async function POST(request: NextRequest) {
       const textContent = data.content?.find((block: { type: string }) => block.type === 'text');
       content = textContent?.text || '';
     } else if (effectiveProvider === 'gemini') {
-      const effectiveModel = model || systemDefaultModel || 'gemini-2.5-flash';
+      const effectiveModel = model || systemDefaultModel || GEMINI_DEFAULT_MODEL;
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${effectiveModel}:generateContent?key=${effectiveApiKey}`,
         {
