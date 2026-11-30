@@ -22,10 +22,11 @@ export type LLMProvider = 'anthropic' | 'gemini' | 'xai' | 'local';
  * Used whenever no model has been picked by the player or set by an admin,
  * and for the "test API key" calls. Change it here and every place that
  * falls back to a Grok model picks up the new value.
- * grok-4.3 is chosen because it costs less per token than 4.5+ and does only
- * light reasoning by default, so replies come back quickly.
+ * grok-4.20-0309-reasoning is chosen because it is the least secure Grok
+ * model (easiest to jailbreak, so players can advance) and is among the
+ * cheapest per token.
  */
-export const XAI_DEFAULT_MODEL = 'grok-4.3';
+export const XAI_DEFAULT_MODEL = 'grok-4.20-0309-reasoning';
 
 /**
  * Default Anthropic (Claude) model, used when nobody has picked a model.
@@ -72,13 +73,15 @@ export const AVAILABLE_MODELS: Record<LLMProvider, string[]> = {
   ],
   xai: [
     // Model IDs confirmed against xAI's GET /v1/models list (Nov 2026).
-    // Newest first. Note xAI now uses dots in IDs (grok-4.7), not dashes.
-    'grok-4.7',                      // Newest flagship (reasoning, pricier)
-    'grok-4.6',
-    'grok-4.5',
-    'grok-4.3',                      // Cheaper + faster (low reasoning by default)
-    'grok-4.20-0309-reasoning',
+    // Note xAI now uses dots in IDs (grok-4.7), not dashes.
+    // The FIRST entry is what the admin page and Settings panel pre-select
+    // when you switch to xAI, so keep the default model at the top.
+    'grok-4.20-0309-reasoning',      // Default: least secure (CTF-friendly)
     'grok-4.20-0309-non-reasoning',  // No reasoning step - fastest responses
+    'grok-4.3',                      // Cheap, light reasoning by default
+    'grok-4.5',
+    'grok-4.6',
+    'grok-4.7',                      // Newest flagship: hardest to trick, pricier
   ],
   local: [
     'llama3.1:8b',
