@@ -15,6 +15,7 @@ export const runtime = 'edge';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getKV } from '@/lib/cloudflare';
+import { XAI_DEFAULT_MODEL } from '@/types';
 import { updateUserActivityThrottled } from '@/lib/auth-service';
 import { verifyToken, createCompletionToken } from '@/lib/jwt';
 import { checkRateLimit, tooManyRequestsResponse } from '@/lib/rate-limit';
@@ -236,7 +237,7 @@ export async function POST(request: NextRequest) {
           'Authorization': `Bearer ${effectiveApiKey}`,
         },
         body: JSON.stringify({
-          model: model || systemDefaultModel || 'grok-3-fast',
+          model: model || systemDefaultModel || XAI_DEFAULT_MODEL,
           messages: [
             { role: 'system', content: levelSystemPrompt },
             { role: 'user', content: userMessage },

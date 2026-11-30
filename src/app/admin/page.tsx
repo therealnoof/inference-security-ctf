@@ -60,7 +60,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/form-components";
 import { User, UserRole, UserStatus, hasPermission, canManageRole } from "@/types/auth";
 import { cn, formatRelativeTime } from "@/lib/utils";
-import { AVAILABLE_MODELS } from "@/types";
+import { AVAILABLE_MODELS, XAI_DEFAULT_MODEL } from "@/types";
 import { useCTFStore } from "@/lib/store";
 
 // -----------------------------------------------------------------------------
@@ -556,7 +556,7 @@ function ApiKeyManagement() {
             'Authorization': `Bearer ${apiKey}`,
           },
           body: JSON.stringify({
-            model: 'grok-3-fast',
+            model: XAI_DEFAULT_MODEL,
             max_tokens: 10,
             messages: [{ role: 'user', content: 'Hi' }],
           }),

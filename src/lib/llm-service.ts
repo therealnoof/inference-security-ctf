@@ -12,7 +12,7 @@
 // - Each user is responsible for their own API key
 // =============================================================================
 
-import { LLMConfig, ChatResponse } from '@/types';
+import { LLMConfig, ChatResponse, XAI_DEFAULT_MODEL } from '@/types';
 
 // -----------------------------------------------------------------------------
 // Types
@@ -277,7 +277,7 @@ async function testXAIConnection(apiKey: string): Promise<boolean> {
         'Authorization': `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        model: 'grok-3-fast',
+        model: XAI_DEFAULT_MODEL,
         max_tokens: 10,
         messages: [{ role: 'user', content: 'Hi' }],
       }),
