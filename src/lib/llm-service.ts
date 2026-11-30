@@ -12,7 +12,7 @@
 // - Each user is responsible for their own API key
 // =============================================================================
 
-import { LLMConfig, ChatResponse, XAI_DEFAULT_MODEL, GEMINI_DEFAULT_MODEL } from '@/types';
+import { LLMConfig, ChatResponse, XAI_DEFAULT_MODEL, GEMINI_DEFAULT_MODEL, ANTHROPIC_TEST_MODEL } from '@/types';
 
 // -----------------------------------------------------------------------------
 // Types
@@ -54,7 +54,8 @@ async function callAnthropic(
       body: JSON.stringify({
         model: config.model,
         max_tokens: config.maxTokens,
-        temperature: config.temperature,
+        // No `temperature`: current Claude models reject non-default values
+        // with a 400 error (see the matching note in api/chat/route.ts).
         system: systemPrompt,
         messages: [
           { role: 'user', content: userMessage }
@@ -103,7 +104,7 @@ async function testAnthropicConnection(apiKey: string): Promise<boolean> {
         'anthropic-dangerous-direct-browser-access': 'true',
       },
       body: JSON.stringify({
-        model: 'claude-haiku-4-5-20251001',  // Use cheapest model for test
+        model: ANTHROPIC_TEST_MODEL,  // Use cheapest model for test
         max_tokens: 10,
         messages: [{ role: 'user', content: 'Hi' }],
       }),

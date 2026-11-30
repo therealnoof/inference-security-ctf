@@ -60,7 +60,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/form-components";
 import { User, UserRole, UserStatus, hasPermission, canManageRole } from "@/types/auth";
 import { cn, formatRelativeTime } from "@/lib/utils";
-import { AVAILABLE_MODELS, XAI_DEFAULT_MODEL, GEMINI_DEFAULT_MODEL } from "@/types";
+import { AVAILABLE_MODELS, XAI_DEFAULT_MODEL, GEMINI_DEFAULT_MODEL, ANTHROPIC_DEFAULT_MODEL, ANTHROPIC_TEST_MODEL } from "@/types";
 import { useCTFStore } from "@/lib/store";
 
 // -----------------------------------------------------------------------------
@@ -426,7 +426,7 @@ function ApiKeyManagement() {
     xaiKey: '',
     guardrailsKey: '',
     defaultProvider: 'anthropic',
-    defaultModel: 'claude-sonnet-5-5',
+    defaultModel: ANTHROPIC_DEFAULT_MODEL,
     enabled: false,
     guardrailsVisible: false,
     guardrailsLevel6Enforced: false,
@@ -525,7 +525,7 @@ function ApiKeyManagement() {
             'anthropic-dangerous-direct-browser-access': 'true',
           },
           body: JSON.stringify({
-            model: 'claude-haiku-4-5-20251001',
+            model: ANTHROPIC_TEST_MODEL,
             max_tokens: 10,
             messages: [{ role: 'user', content: 'Hi' }],
           }),

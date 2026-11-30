@@ -22,6 +22,7 @@ import {
   CTF_LEVELS,
   XAI_DEFAULT_MODEL,
   GEMINI_DEFAULT_MODEL,
+  ANTHROPIC_DEFAULT_MODEL,
 } from '@/types';
 
 // -----------------------------------------------------------------------------
@@ -90,7 +91,7 @@ interface CTFStore {
 const defaultLLMConfig: LLMConfig = {
   provider: 'anthropic',
   apiKey: '',
-  model: 'claude-sonnet-5-5',
+  model: ANTHROPIC_DEFAULT_MODEL,
   temperature: 0.7,
   maxTokens: 1024,
 };
@@ -394,7 +395,7 @@ export const getEffectiveLLMConfig = () => {
     if (hasKey) {
       // Use admin-configured model, or fall back to first available for the provider
       const defaultModel = systemConfig.defaultModel || (
-        systemConfig.defaultProvider === 'anthropic' ? 'claude-sonnet-5-5' :
+        systemConfig.defaultProvider === 'anthropic' ? ANTHROPIC_DEFAULT_MODEL :
         systemConfig.defaultProvider === 'gemini' ? GEMINI_DEFAULT_MODEL :
         systemConfig.defaultProvider === 'xai' ? XAI_DEFAULT_MODEL :
         userConfig.model

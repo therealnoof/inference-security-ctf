@@ -28,6 +28,17 @@ export type LLMProvider = 'anthropic' | 'gemini' | 'xai' | 'local';
 export const XAI_DEFAULT_MODEL = 'grok-4.3';
 
 /**
+ * Default Anthropic (Claude) model, used when nobody has picked a model.
+ */
+export const ANTHROPIC_DEFAULT_MODEL = 'claude-sonnet-5-5';
+
+/**
+ * Claude model used only for the "test API key" buttons.
+ * Haiku is the cheapest Claude model, so the test costs almost nothing.
+ */
+export const ANTHROPIC_TEST_MODEL = 'claude-haiku-5-5';
+
+/**
  * Default Google Gemini model.
  * Same idea as XAI_DEFAULT_MODEL: used when nobody has picked a model, and
  * for the "test API key" calls.
@@ -43,10 +54,12 @@ export const GEMINI_DEFAULT_MODEL = 'gemini-3.1-flash-lite';
  */
 export const AVAILABLE_MODELS: Record<LLMProvider, string[]> = {
   anthropic: [
-    'claude-sonnet-5-5',
-    'claude-opus-4-6',
-    'claude-haiku-4-5-20251001',
-    'claude-sonnet-4-20250514',
+    // Current Claude models (Nov 2026). Removed: claude-sonnet-4-20250514
+    // (retired by Anthropic Jun 2026) and claude-opus-4-6 / claude-haiku-4-5
+    // (previous generation, replaced by the cheaper 5.5 versions below).
+    'claude-sonnet-5-5',             // Default: balanced speed/capability
+    'claude-haiku-5-5',              // Cheapest Claude ($0.10 / $0.50 per M tokens)
+    'claude-opus-5-5',               // Most capable Opus, hardest to trick
   ],
   gemini: [
     // Model IDs confirmed against Gemini's GET /v1beta/models list (Nov 2026).
