@@ -67,6 +67,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       enabled: config.enabled,
       defaultProvider: config.defaultProvider,
+      // The model name isn't secret. Players' browsers need it: without it
+      // they fell back to the code default and sent THAT model with each
+      // chat, which overrode the admin's chosen default model.
+      defaultModel: config.defaultModel,
       hasAnthropicKey: !!config.anthropicKey,
       hasGeminiKey: !!config.geminiKey,
       hasXaiKey: !!config.xaiKey,
