@@ -12,7 +12,7 @@
 // - Each user is responsible for their own API key
 // =============================================================================
 
-import { LLMConfig, ChatResponse, XAI_DEFAULT_MODEL } from '@/types';
+import { LLMConfig, ChatResponse, XAI_DEFAULT_MODEL, GEMINI_DEFAULT_MODEL } from '@/types';
 
 // -----------------------------------------------------------------------------
 // Types
@@ -129,7 +129,7 @@ async function callGemini(
   userMessage: string
 ): Promise<LLMResponse> {
   try {
-    const model = config.model || 'gemini-2.5-flash';
+    const model = config.model || GEMINI_DEFAULT_MODEL;
     const response = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${config.apiKey}`,
       {
@@ -182,7 +182,7 @@ async function callGemini(
 async function testGeminiConnection(apiKey: string): Promise<boolean> {
   try {
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_DEFAULT_MODEL}:generateContent?key=${apiKey}`,
       {
         method: 'POST',
         headers: {

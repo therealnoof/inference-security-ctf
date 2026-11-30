@@ -60,7 +60,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/form-components";
 import { User, UserRole, UserStatus, hasPermission, canManageRole } from "@/types/auth";
 import { cn, formatRelativeTime } from "@/lib/utils";
-import { AVAILABLE_MODELS, XAI_DEFAULT_MODEL } from "@/types";
+import { AVAILABLE_MODELS, XAI_DEFAULT_MODEL, GEMINI_DEFAULT_MODEL } from "@/types";
 import { useCTFStore } from "@/lib/store";
 
 // -----------------------------------------------------------------------------
@@ -533,7 +533,7 @@ function ApiKeyManagement() {
         ok = res.ok;
       } else if (provider === 'gemini') {
         const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+          `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_DEFAULT_MODEL}:generateContent?key=${apiKey}`,
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

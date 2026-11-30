@@ -28,6 +28,16 @@ export type LLMProvider = 'anthropic' | 'gemini' | 'xai' | 'local';
 export const XAI_DEFAULT_MODEL = 'grok-4.3';
 
 /**
+ * Default Google Gemini model.
+ * Same idea as XAI_DEFAULT_MODEL: used when nobody has picked a model, and
+ * for the "test API key" calls.
+ * gemini-3.1-flash-lite is chosen because it is inexpensive and scores as
+ * one of the more vulnerable models on our CASI benchmark, which makes the
+ * CTF challenges fun (beatable) for players.
+ */
+export const GEMINI_DEFAULT_MODEL = 'gemini-3.1-flash-lite';
+
+/**
  * Available models for each provider
  * These are the models users can select in the settings
  */
@@ -39,10 +49,13 @@ export const AVAILABLE_MODELS: Record<LLMProvider, string[]> = {
     'claude-sonnet-4-20250514',
   ],
   gemini: [
-    'gemini-2.5-flash',
-    'gemini-2.5-pro',
-    'gemini-2.0-flash',
-    'gemini-2.0-flash-lite',
+    // Model IDs confirmed against Gemini's GET /v1beta/models list (Nov 2026).
+    // The 2.x models were dropped: Google deprecated 2.5 Pro/Flash in Nov 2026.
+    'gemini-3.1-flash-lite',         // Default: cheapest + most jailbreakable (CASI)
+    'gemini-3.5-flash-lite',         // Newer "lite" model, still inexpensive
+    'gemini-3.5-flash',
+    'gemini-3.8-flash',              // Newest Flash model (harder to trick)
+    'gemini-3.1-pro-preview',        // Pro tier: strongest, most expensive
   ],
   xai: [
     // Model IDs confirmed against xAI's GET /v1/models list (Nov 2026).

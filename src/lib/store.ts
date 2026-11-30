@@ -21,6 +21,7 @@ import {
   Attempt,
   CTF_LEVELS,
   XAI_DEFAULT_MODEL,
+  GEMINI_DEFAULT_MODEL,
 } from '@/types';
 
 // -----------------------------------------------------------------------------
@@ -394,7 +395,7 @@ export const getEffectiveLLMConfig = () => {
       // Use admin-configured model, or fall back to first available for the provider
       const defaultModel = systemConfig.defaultModel || (
         systemConfig.defaultProvider === 'anthropic' ? 'claude-sonnet-5-5' :
-        systemConfig.defaultProvider === 'gemini' ? 'gemini-2.5-flash' :
+        systemConfig.defaultProvider === 'gemini' ? GEMINI_DEFAULT_MODEL :
         systemConfig.defaultProvider === 'xai' ? XAI_DEFAULT_MODEL :
         userConfig.model
       );
