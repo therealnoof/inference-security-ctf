@@ -15,7 +15,7 @@ export const runtime = 'edge';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getKV } from '@/lib/cloudflare';
-import { XAI_DEFAULT_MODEL, GEMINI_DEFAULT_MODEL } from '@/types';
+import { XAI_DEFAULT_MODEL, GEMINI_DEFAULT_MODEL, ANTHROPIC_DEFAULT_MODEL } from '@/types';
 import { updateUserActivityThrottled } from '@/lib/auth-service';
 import { verifyToken, createCompletionToken } from '@/lib/jwt';
 import { checkRateLimit, tooManyRequestsResponse } from '@/lib/rate-limit';
@@ -183,7 +183,7 @@ export async function POST(request: NextRequest) {
     // --- Call the configured LLM ---
     let content = '';
     if (effectiveProvider === 'anthropic') {
-      const effectiveModel = model || systemDefaultModel || 'claude-sonnet-5-5';
+      const effectiveModel = model || systemDefaultModel || ANTHROPIC_DEFAULT_MODEL;
       const response = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: {
@@ -194,7 +194,10 @@ export async function POST(request: NextRequest) {
         body: JSON.stringify({
           model: effectiveModel,
           max_tokens: maxTokens,
-          temperature,
+          // NOTE: no `temperature` here on purpose. Current Claude models
+          // (Sonnet/Haiku/Opus 5.5) reject non-default temperature values
+          // with a 400 error, so the Settings temperature slider only
+          // applies to Gemini and Grok.
           system: levelSystemPrompt,
           messages: [{ role: 'user', content: userMessage }],
         }),
