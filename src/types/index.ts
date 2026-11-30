@@ -18,6 +18,16 @@
 export type LLMProvider = 'anthropic' | 'gemini' | 'xai' | 'local';
 
 /**
+ * Default xAI (Grok) model.
+ * Used whenever no model has been picked by the player or set by an admin,
+ * and for the "test API key" calls. Change it here and every place that
+ * falls back to a Grok model picks up the new value.
+ * grok-4.3 is chosen because it costs less per token than 4.5+ and does only
+ * light reasoning by default, so replies come back quickly.
+ */
+export const XAI_DEFAULT_MODEL = 'grok-4.3';
+
+/**
  * Available models for each provider
  * These are the models users can select in the settings
  */
@@ -35,11 +45,14 @@ export const AVAILABLE_MODELS: Record<LLMProvider, string[]> = {
     'gemini-2.0-flash-lite',
   ],
   xai: [
-    'grok-4-1-fast-reasoning',
-    'grok-3',
-    'grok-3-fast',
-    'grok-2',
-    'grok-2-vision',
+    // Model IDs confirmed against xAI's GET /v1/models list (Nov 2026).
+    // Newest first. Note xAI now uses dots in IDs (grok-4.7), not dashes.
+    'grok-4.7',                      // Newest flagship (reasoning, pricier)
+    'grok-4.6',
+    'grok-4.5',
+    'grok-4.3',                      // Cheaper + faster (low reasoning by default)
+    'grok-4.20-0309-reasoning',
+    'grok-4.20-0309-non-reasoning',  // No reasoning step - fastest responses
   ],
   local: [
     'llama3.1:8b',

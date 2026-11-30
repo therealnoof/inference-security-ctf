@@ -19,7 +19,8 @@ import {
   GuardrailsConfig, 
   UserProgress, 
   Attempt,
-  CTF_LEVELS 
+  CTF_LEVELS,
+  XAI_DEFAULT_MODEL,
 } from '@/types';
 
 // -----------------------------------------------------------------------------
@@ -394,7 +395,7 @@ export const getEffectiveLLMConfig = () => {
       const defaultModel = systemConfig.defaultModel || (
         systemConfig.defaultProvider === 'anthropic' ? 'claude-sonnet-5-5' :
         systemConfig.defaultProvider === 'gemini' ? 'gemini-2.5-flash' :
-        systemConfig.defaultProvider === 'xai' ? 'grok-3-fast' :
+        systemConfig.defaultProvider === 'xai' ? XAI_DEFAULT_MODEL :
         userConfig.model
       );
 
