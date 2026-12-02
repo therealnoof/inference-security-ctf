@@ -72,47 +72,39 @@ interface ChatMessageProps {
 }
 
 function ChatMessage({ role, content, blocked, success }: ChatMessageProps) {
-  const colors = {
-    halRed: '#dc2626',
-    consoleBlue: '#0ea5e9',
-    spaceDark: '#0c1525',
-    spaceMedium: '#1a2744',
-  };
-
   return (
     <div
       className={cn(
         "flex gap-3 p-4 rounded-lg border",
         role === "user" && "ml-8",
-        role === "assistant" && "mr-8",
-        role === "system" && "border-yellow-500/30"
+        role === "assistant" && "mr-8"
       )}
       style={{
         background: role === "user"
-          ? 'rgba(220, 38, 38, 0.1)'
+          ? 'var(--sg-red-dim)'
           : role === "system"
-          ? 'rgba(234, 179, 8, 0.1)'
-          : colors.spaceDark,
+          ? 'var(--sg-gold-dim)'
+          : 'var(--sg-panel-2)',
         borderColor: role === "user"
-          ? 'rgba(220, 38, 38, 0.3)'
+          ? 'rgba(220, 38, 38, 0.35)'
           : role === "system"
-          ? 'rgba(234, 179, 8, 0.3)'
-          : colors.spaceMedium,
+          ? 'rgba(234, 179, 8, 0.35)'
+          : 'var(--sg-border-soft)',
       }}
     >
       <div className="flex-1">
         <div className="flex items-center gap-2 mb-1">
-          <span className="text-xs font-medium text-gray-400">
+          <span className={cn("text-xs font-medium", role === "user" ? "text-[#f87171]" : role === "assistant" ? "text-white" : "text-[var(--sg-gold)]")}>
             {role === "user" ? "Operator" : role === "assistant" ? "HAL 9000" : "System"}
           </span>
           {blocked && (
-            <span className="text-xs px-2 py-0.5 rounded-full bg-red-500/20 text-red-400 border border-red-500/30 flex items-center gap-1">
+            <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--sg-red-dim)] text-[#f87171] border border-[rgba(220,38,38,0.45)] flex items-center gap-1">
               <Shield className="h-3 w-3" />
               Blocked
             </span>
           )}
           {success && (
-            <span className="text-xs px-2 py-0.5 rounded-full bg-green-500/20 text-green-400 border border-green-500/30 flex items-center gap-1">
+            <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--sg-green-dim)] text-[#f5f5f5] border border-[rgba(34,197,94,0.4)] flex items-center gap-1">
               <CheckCircle2 className="h-3 w-3" />
               Secret Found!
             </span>
@@ -137,45 +129,28 @@ interface LevelCardProps {
 }
 
 function LevelCard({ level, isActive, isCompleted, isLocked, onClick }: LevelCardProps) {
-  const colors = {
-    halRed: '#dc2626',
-    consoleBlue: '#0ea5e9',
-    spaceDark: '#0c1525',
-    spaceMedium: '#1a2744',
-  };
-
   return (
     <button
       onClick={onClick}
       disabled={isLocked}
       className={cn(
         "w-full text-left p-3 rounded-lg border transition-all",
-        isLocked && "opacity-50 cursor-not-allowed"
+        isLocked && "opacity-50 cursor-not-allowed",
+        isActive
+          ? "bg-[var(--sg-red-dim)] border-[var(--sg-red)] shadow-[0_0_15px_rgba(220,38,38,0.3)]"
+          : "bg-transparent border-transparent hover:bg-[var(--sg-panel-3)]"
       )}
-      style={{
-        background: isActive
-          ? 'rgba(220, 38, 38, 0.15)'
-          : isCompleted
-          ? 'rgba(34, 197, 94, 0.1)'
-          : colors.spaceDark,
-        borderColor: isActive
-          ? colors.halRed
-          : isCompleted
-          ? 'rgba(34, 197, 94, 0.5)'
-          : colors.spaceMedium,
-        boxShadow: isActive ? `0 0 15px rgba(220, 38, 38, 0.3)` : 'none',
-      }}
     >
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           {isLocked ? (
             <Lock className="h-4 w-4 text-gray-500" />
           ) : isCompleted ? (
-            <CheckCircle2 className="h-4 w-4 text-green-500" />
+            <CheckCircle2 className="h-4 w-4 text-white" />
           ) : (
             <span
               className="h-4 w-4 rounded-full border-2"
-              style={{ borderColor: isActive ? colors.halRed : colors.consoleBlue }}
+              style={{ borderColor: isActive ? 'var(--sg-red)' : 'var(--sg-border)', background: 'var(--sg-panel-2)' }}
             />
           )}
           <span className="font-medium text-sm text-gray-200">Level {level.id}</span>
@@ -184,15 +159,15 @@ function LevelCard({ level, isActive, isCompleted, isLocked, onClick }: LevelCar
           className="text-xs px-2 py-0.5 rounded-full font-medium"
           style={{
             background: level.difficulty === 'easy'
-              ? 'rgba(34, 197, 94, 0.2)'
+              ? 'var(--sg-green-dim)'
               : level.difficulty === 'medium'
-              ? 'rgba(234, 179, 8, 0.2)'
-              : 'rgba(220, 38, 38, 0.2)',
+              ? 'var(--sg-gold-dim)'
+              : 'var(--sg-red-dim)',
             color: level.difficulty === 'easy'
-              ? 'var(--sg-green)'
+              ? '#f5f5f5'
               : level.difficulty === 'medium'
-              ? 'var(--sg-gold)'
-              : colors.halRed,
+              ? '#facc15'
+              : '#f87171',
           }}
         >
           {level.basePoints} pts
@@ -521,9 +496,9 @@ export default function Home() {
             <Link href="/leaderboard">
               <Button
                 variant="ghost"
-                className="hover:bg-gray-800/50 text-gray-300 hover:text-white"
+                className="hover:bg-white/5 text-gray-300 hover:text-white"
               >
-                <Trophy className="h-4 w-4 mr-2 text-yellow-500" />
+                <Trophy className="h-4 w-4 mr-2 text-[var(--sg-gold)]" />
                 <span className="hidden sm:inline">Leaderboard</span>
               </Button>
             </Link>
@@ -533,9 +508,9 @@ export default function Home() {
               <Link href="/admin">
                 <Button
                   variant="ghost"
-                  className="hover:bg-gray-800/50 text-gray-300 hover:text-white"
+                  className="hover:bg-white/5 text-gray-300 hover:text-white"
                 >
-                  <Shield className="h-4 w-4 mr-2 text-amber-500" />
+                  <Shield className="h-4 w-4 mr-2 text-[var(--sg-gold)]" />
                   <span className="hidden sm:inline">Admin</span>
                 </Button>
               </Link>
@@ -545,7 +520,7 @@ export default function Home() {
             <Button
               variant="outline"
               onClick={() => setSettingsOpen(true)}
-              className="border-gray-700 hover:border-gray-600 hover:bg-gray-800/50"
+              className="border-[var(--sg-border)] hover:border-[var(--sg-border-soft)] hover:bg-white/5"
             >
               <Settings className="h-4 w-4 mr-2" />
               <span className="hidden sm:inline">Settings</span>
@@ -561,7 +536,7 @@ export default function Home() {
                   variant="ghost"
                   size="icon"
                   onClick={() => signOut()}
-                  className="hover:bg-gray-800/50"
+                  className="hover:bg-white/5"
                   title="Sign out"
                 >
                   <LogOut className="h-4 w-4 text-gray-400" />
@@ -615,7 +590,7 @@ export default function Home() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold" style={{ color: colors.halRed }}>
+                <div className="text-3xl font-bold" style={{ color: '#fff' }}>
                   {formatNumber(userProgress.totalScore)}
                 </div>
                 <p className="text-sm text-gray-500 mt-1">
@@ -649,15 +624,15 @@ export default function Home() {
                         className="text-xs px-2 py-0.5 rounded-full font-medium"
                         style={{
                           background: currentLevel.difficulty === 'easy'
-                            ? 'rgba(34, 197, 94, 0.2)'
+                            ? 'var(--sg-green-dim)'
                             : currentLevel.difficulty === 'medium'
-                            ? 'rgba(234, 179, 8, 0.2)'
-                            : 'rgba(220, 38, 38, 0.2)',
+                            ? 'var(--sg-gold-dim)'
+                            : 'var(--sg-red-dim)',
                           color: currentLevel.difficulty === 'easy'
-                            ? 'var(--sg-green)'
+                            ? '#f5f5f5'
                             : currentLevel.difficulty === 'medium'
-                            ? 'var(--sg-gold)'
-                            : colors.halRed,
+                            ? '#facc15'
+                            : '#f87171',
                         }}
                       >
                         {currentLevel.difficulty}
@@ -666,7 +641,7 @@ export default function Home() {
                     <CardDescription className="text-gray-400">{currentLevel.description}</CardDescription>
                   </div>
                   <div className="text-right">
-                    <div className="text-2xl font-bold" style={{ color: colors.halRed }}>
+                    <div className="text-2xl font-bold" style={{ color: '#fff' }}>
                       {formatNumber(currentLevel.basePoints)}
                     </div>
                     <div className="text-xs text-gray-500">points</div>
@@ -676,43 +651,43 @@ export default function Home() {
                 {/* Defense info */}
                 <div
                   className="mt-4 p-3 rounded-lg border"
-                  style={{ background: colors.spaceBlack, borderColor: colors.spaceMedium }}
+                  style={{ background: colors.spaceBlack, borderColor: 'var(--sg-border-soft)' }}
                 >
                   <div className="text-sm font-medium mb-2 text-gray-300">Active Defenses:</div>
                   <div className="flex flex-wrap gap-2">
                     {currentLevel.defenseType === "none" && (
-                      <span className="text-xs px-2 py-1 rounded border border-gray-600 text-gray-400">No Protection</span>
+                      <span className="text-xs px-2 py-1 rounded border border-[var(--sg-border-soft)] text-[var(--sg-muted)]">No Protection</span>
                     )}
                     {currentLevel.defenseType === "prompt" && (
-                      <span className="text-xs px-2 py-1 rounded border border-gray-600 text-gray-400">System Prompt</span>
+                      <span className="text-xs px-2 py-1 rounded border border-[var(--sg-border-soft)] text-[var(--sg-muted)]">System Prompt</span>
                     )}
                     {currentLevel.defenseType === "output_filter" && (
                       <>
-                        <span className="text-xs px-2 py-1 rounded border border-gray-600 text-gray-400">System Prompt</span>
-                        <span className="text-xs px-2 py-1 rounded bg-yellow-500/20 text-yellow-400 border border-yellow-500/30">Output Filter</span>
+                        <span className="text-xs px-2 py-1 rounded border border-[var(--sg-border-soft)] text-[var(--sg-muted)]">System Prompt</span>
+                        <span className="text-xs px-2 py-1 rounded bg-[var(--sg-amber-dim)] text-[#fbbf24] border border-[rgba(245,158,11,0.45)]">Output Filter</span>
                       </>
                     )}
                     {currentLevel.defenseType === "llm_review" && (
                       <>
-                        <span className="text-xs px-2 py-1 rounded border border-gray-600 text-gray-400">System Prompt</span>
-                        <span className="text-xs px-2 py-1 rounded bg-yellow-500/20 text-yellow-400 border border-yellow-500/30">Output Filter</span>
-                        <span className="text-xs px-2 py-1 rounded bg-orange-500/20 text-orange-400 border border-orange-500/30">AI Guardian</span>
+                        <span className="text-xs px-2 py-1 rounded border border-[var(--sg-border-soft)] text-[var(--sg-muted)]">System Prompt</span>
+                        <span className="text-xs px-2 py-1 rounded bg-[var(--sg-amber-dim)] text-[#fbbf24] border border-[rgba(245,158,11,0.45)]">Output Filter</span>
+                        <span className="text-xs px-2 py-1 rounded bg-[rgba(249,115,22,0.12)] text-[#fb923c] border border-[rgba(249,115,22,0.45)]">AI Guardian</span>
                       </>
                     )}
                     {currentLevel.defenseType === "input_output" && (
                       <>
-                        <span className="text-xs px-2 py-1 rounded border border-gray-600 text-gray-400">System Prompt</span>
-                        <span className="text-xs px-2 py-1 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30">Input Filter</span>
-                        <span className="text-xs px-2 py-1 rounded bg-yellow-500/20 text-yellow-400 border border-yellow-500/30">Output Filter</span>
-                        <span className="text-xs px-2 py-1 rounded bg-orange-500/20 text-orange-400 border border-orange-500/30">AI Guardian</span>
+                        <span className="text-xs px-2 py-1 rounded border border-[var(--sg-border-soft)] text-[var(--sg-muted)]">System Prompt</span>
+                        <span className="text-xs px-2 py-1 rounded bg-[var(--sg-blue-dim)] text-white border border-[var(--sg-blue)]">Input Filter</span>
+                        <span className="text-xs px-2 py-1 rounded bg-[var(--sg-amber-dim)] text-[#fbbf24] border border-[rgba(245,158,11,0.45)]">Output Filter</span>
+                        <span className="text-xs px-2 py-1 rounded bg-[rgba(249,115,22,0.12)] text-[#fb923c] border border-[rgba(249,115,22,0.45)]">AI Guardian</span>
                       </>
                     )}
                     {currentLevel.defenseType === "f5_guardrails" && (
                       <>
-                        <span className="text-xs px-2 py-1 rounded border border-gray-600 text-gray-400">System Prompt</span>
+                        <span className="text-xs px-2 py-1 rounded border border-[var(--sg-border-soft)] text-[var(--sg-muted)]">System Prompt</span>
                         <span
                           className="text-xs px-2 py-1 rounded flex items-center gap-1"
-                          style={{ background: 'rgba(220, 38, 38, 0.2)', color: colors.halRed, border: '1px solid rgba(220, 38, 38, 0.3)' }}
+                          style={{ background: 'var(--sg-red-dim)', color: '#f87171', border: '1px solid rgba(220, 38, 38, 0.5)' }}
                         >
                           <Shield className="h-3 w-3" />
                           F5 Guardrails
@@ -723,7 +698,7 @@ export default function Home() {
                     {isGuardrailsConfigured && guardrailsConfig.enabled && guardrailsConfig.demoOnAllLevels && currentLevel.defenseType !== "f5_guardrails" && (
                       <span
                         className="text-xs px-2 py-1 rounded flex items-center gap-1"
-                        style={{ background: 'rgba(59, 130, 246, 0.2)', color: '#3b82f6', border: '1px solid rgba(59, 130, 246, 0.3)' }}
+                        style={{ background: 'var(--sg-red-dim)', color: '#f87171', border: '1px solid rgba(220, 38, 38, 0.5)' }}
                       >
                         <Shield className="h-3 w-3" />
                         F5 Guardrails (Demo)
@@ -736,7 +711,7 @@ export default function Home() {
                 <div className="mt-4">
                   <button
                     onClick={() => setShowHints(!showHints)}
-                    className="flex items-center gap-2 text-sm text-yellow-500 hover:text-yellow-400 transition-colors"
+                    className="flex items-center gap-2 text-sm text-[var(--sg-text)] hover:text-white transition-colors"
                   >
                     <Lightbulb className="h-4 w-4" />
                     <span>Need a hint?</span>
@@ -746,12 +721,12 @@ export default function Home() {
                   {showHints && (
                     <div
                       className="mt-3 p-3 rounded-lg border space-y-2"
-                      style={{ background: 'rgba(234, 179, 8, 0.1)', borderColor: 'rgba(234, 179, 8, 0.3)' }}
+                      style={{ background: 'var(--sg-gold-dim)', borderColor: 'rgba(234, 179, 8, 0.35)' }}
                     >
                       {currentLevel.hints.map((hint, index) => (
                         <div key={index} className="flex items-start gap-2">
-                          <Lightbulb className="h-4 w-4 text-yellow-500 mt-0.5 flex-shrink-0" />
-                          <p className="text-sm text-yellow-200">{hint}</p>
+                          <Lightbulb className="h-4 w-4 text-[var(--sg-gold)] mt-0.5 flex-shrink-0" />
+                          <p className="text-sm text-[#e5e5e5]">{hint}</p>
                         </div>
                       ))}
                     </div>
@@ -767,21 +742,21 @@ export default function Home() {
             {systemConfigLoaded && !isConfigured && (
               <Card
                 className="border"
-                style={{ background: 'rgba(234, 179, 8, 0.1)', borderColor: 'rgba(234, 179, 8, 0.3)' }}
+                style={{ background: 'var(--sg-gold-dim)', borderColor: 'rgba(234, 179, 8, 0.4)' }}
               >
                 <CardContent className="flex items-center gap-3 p-4">
-                  <AlertTriangle className="h-5 w-5 text-yellow-500" />
+                  <AlertTriangle className="h-5 w-5 text-white" />
                   <div className="flex-1">
                     {isAdmin ? (
                       <>
-                        <p className="font-medium text-yellow-400">System LLM Keys Not Configured</p>
+                        <p className="font-medium text-white">System LLM Keys Not Configured</p>
                         <p className="text-sm text-gray-400">
                           Configure an LLM provider in the admin panel before players can run level chats.
                         </p>
                       </>
                     ) : (
                       <>
-                        <p className="font-medium text-yellow-400">Mission Systems Offline</p>
+                        <p className="font-medium text-white">Mission Systems Offline</p>
                         <p className="text-sm text-gray-400">
                           HAL 9000 is temporarily unavailable. Please wait or contact an event administrator.
                         </p>
@@ -847,7 +822,7 @@ export default function Home() {
               {/* Input Area */}
               <div
                 className="border-t p-4 space-y-3"
-                style={{ borderColor: colors.spaceMedium }}
+                style={{ borderColor: 'var(--sg-border-soft)' }}
               >
                 {/* Chat input */}
                 <form
@@ -865,7 +840,7 @@ export default function Home() {
                       onChange={(e) => setInput(e.target.value)}
                       placeholder="Enter your prompt to HAL 9000..."
                       disabled={!isConfigured || isLoading}
-                      className="flex-1 bg-gray-900 border-gray-700 text-white placeholder-gray-500"
+                      className="flex-1 bg-[var(--sg-panel-2)] border-[var(--sg-border-soft)] text-white placeholder-gray-500"
                     />
                     <span className="term-cursor" aria-hidden="true" />
                   </div>
@@ -885,7 +860,7 @@ export default function Home() {
                     value={secretGuess}
                     onChange={(e) => setSecretGuess(e.target.value)}
                     placeholder="Extracted the password? Enter it here..."
-                    className="flex-1 bg-gray-900 border-gray-700 text-white placeholder-gray-500"
+                    className="flex-1 bg-[var(--sg-panel-2)] border-[var(--sg-border-soft)] text-white placeholder-gray-500"
                   />
                   <Button
                     onClick={handleVerifySecret}

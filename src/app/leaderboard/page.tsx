@@ -75,7 +75,7 @@ function RankBadge({ rank }: { rank: number }) {
     );
   }
   return (
-    <div className="flex items-center justify-center w-10 h-10 rounded-full bg-gray-700/50 border border-gray-600">
+    <div className="flex items-center justify-center w-10 h-10 rounded-full bg-white/5 border border-[var(--sg-border-soft)]">
       <span className="text-sm font-bold text-gray-400">{rank}</span>
     </div>
   );
@@ -118,7 +118,7 @@ function LeaderboardRow({ user, rank }: LeaderboardRowProps) {
 
       <div className="flex items-center gap-6">
         <div className="text-right">
-          <div className="text-xl font-bold" style={{ color: colors.halRed }}>
+          <div className="text-xl font-bold" style={{ color: 'var(--sg-text)' }}>
             {user.totalScore.toLocaleString()}
           </div>
           <div className="text-xs text-gray-500">points</div>
@@ -215,7 +215,7 @@ export default function LeaderboardPage() {
 
           <div className="flex items-center gap-3">
             <Link href="/">
-              <Button variant="outline" className="border-gray-700 hover:border-gray-600">
+              <Button variant="outline" className="border-[var(--sg-border)] hover:border-[var(--sg-border-soft)]">
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Challenge
               </Button>
@@ -232,9 +232,9 @@ export default function LeaderboardPage() {
               <div className="flex items-center gap-3">
                 <div
                   className="p-3 rounded-lg"
-                  style={{ background: 'rgba(234, 179, 8, 0.2)' }}
+                  style={{ background: 'var(--sg-gold-dim)' }}
                 >
-                  <Trophy className="h-6 w-6 text-yellow-400" />
+                  <Trophy className="h-6 w-6 text-[var(--sg-gold)]" />
                 </div>
                 <div>
                   <CardTitle className="text-2xl text-white">Leaderboard</CardTitle>
@@ -248,7 +248,7 @@ export default function LeaderboardPage() {
                 variant="outline"
                 onClick={loadLeaderboard}
                 disabled={loading}
-                className="border-gray-700 hover:border-gray-600"
+                className="border-[var(--sg-border)] hover:border-[var(--sg-border-soft)]"
               >
                 <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
                 Refresh

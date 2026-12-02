@@ -110,15 +110,15 @@ function UserRow({ user, onAction, currentUserRole, selected, onSelectToggle }: 
   };
 
   const statusColors: Record<UserStatus, string> = {
-    active: "bg-green-500/20 text-green-400 border-green-500/30",
+    active: "bg-[var(--sg-green-dim)] text-[#f5f5f5] border-[rgba(34,197,94,0.4)]",
     suspended: "bg-amber-500/20 text-amber-400 border-amber-500/30",
     banned: "bg-red-500/20 text-red-400 border-red-500/30",
-    pending: "bg-gray-500/20 text-gray-400 border-gray-500/30",
+    pending: "bg-[var(--sg-panel-3)] text-[var(--sg-muted)] border-[var(--sg-border-soft)]",
   };
   
   const roleColors: Record<UserRole, string> = {
-    player: "bg-blue-500/20 text-blue-400 border-blue-500/30",
-    moderator: "bg-purple-500/20 text-purple-400 border-purple-500/30",
+    player: "bg-[var(--sg-blue-dim)] text-white border-[var(--sg-blue)]",
+    moderator: "bg-[var(--sg-panel-3)] text-[var(--sg-muted)] border-[var(--sg-border-soft)]",
     admin: "bg-amber-500/20 text-amber-400 border-amber-500/30",
     superadmin: "bg-red-500/20 text-red-400 border-red-500/30",
   };
@@ -127,7 +127,7 @@ function UserRow({ user, onAction, currentUserRole, selected, onSelectToggle }: 
     (currentUserRole === 'admin' && user.role !== 'admin' && user.role !== 'superadmin');
   
   return (
-    <tr className={cn("border-b border-gray-800 hover:bg-gray-800/50", selected && "bg-blue-500/5")}>
+    <tr className={cn("border-b border-[var(--sg-border-soft)] hover:bg-white/5", selected && "bg-white/5")}>
       {/* Select checkbox */}
       <td className="px-4 py-3 w-10">
         {canManage && (
@@ -136,7 +136,7 @@ function UserRow({ user, onAction, currentUserRole, selected, onSelectToggle }: 
             checked={selected}
             onChange={() => onSelectToggle(user.id)}
             aria-label={`Select ${user.displayName}`}
-            className="h-4 w-4 rounded border-gray-600 bg-gray-800 accent-blue-500 cursor-pointer"
+            className="h-4 w-4 rounded border-[var(--sg-border-soft)] bg-[var(--sg-panel)] accent-red-500 cursor-pointer"
           />
         )}
       </td>
@@ -144,7 +144,7 @@ function UserRow({ user, onAction, currentUserRole, selected, onSelectToggle }: 
       {/* User Info */}
       <td className="px-4 py-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-gray-700 flex items-center justify-center text-sm font-medium">
+          <div className="w-10 h-10 rounded-full bg-[var(--sg-panel-3)] flex items-center justify-center text-sm font-medium">
             {user.displayName.charAt(0).toUpperCase()}
           </div>
           <div>
@@ -192,7 +192,7 @@ function UserRow({ user, onAction, currentUserRole, selected, onSelectToggle }: 
             <button
               ref={buttonRef}
               onClick={handleMenuOpen}
-              className="p-2 hover:bg-gray-700 rounded-lg transition-colors"
+              className="p-2 hover:bg-white/10 rounded-lg transition-colors"
             >
               <MoreVertical className="h-4 w-4 text-gray-400" />
             </button>
@@ -204,13 +204,13 @@ function UserRow({ user, onAction, currentUserRole, selected, onSelectToggle }: 
                   onClick={() => setMenuOpen(false)}
                 />
                 <div
-                  className="fixed w-48 bg-gray-800 border border-gray-700 rounded-lg shadow-xl z-50 py-1"
+                  className="fixed w-48 bg-[var(--sg-panel)] border border-[var(--sg-border)] rounded-lg shadow-xl z-50 py-1"
                   style={{ top: menuPosition.top, left: menuPosition.left }}
                 >
                   {user.status === 'active' ? (
                     <button
                       onClick={() => { onAction('suspend', user.id); setMenuOpen(false); }}
-                      className="w-full px-4 py-2 text-left text-sm text-gray-300 hover:bg-gray-700 flex items-center gap-2"
+                      className="w-full px-4 py-2 text-left text-sm text-gray-300 hover:bg-white/10 flex items-center gap-2"
                     >
                       <ShieldOff className="h-4 w-4 text-amber-500" />
                       Suspend User
@@ -218,7 +218,7 @@ function UserRow({ user, onAction, currentUserRole, selected, onSelectToggle }: 
                   ) : user.status === 'suspended' ? (
                     <button
                       onClick={() => { onAction('unsuspend', user.id); setMenuOpen(false); }}
-                      className="w-full px-4 py-2 text-left text-sm text-gray-300 hover:bg-gray-700 flex items-center gap-2"
+                      className="w-full px-4 py-2 text-left text-sm text-gray-300 hover:bg-white/10 flex items-center gap-2"
                     >
                       <Shield className="h-4 w-4 text-green-500" />
                       Unsuspend User
@@ -228,7 +228,7 @@ function UserRow({ user, onAction, currentUserRole, selected, onSelectToggle }: 
                   {user.status !== 'banned' && (
                     <button
                       onClick={() => { onAction('ban', user.id); setMenuOpen(false); }}
-                      className="w-full px-4 py-2 text-left text-sm text-gray-300 hover:bg-gray-700 flex items-center gap-2"
+                      className="w-full px-4 py-2 text-left text-sm text-gray-300 hover:bg-white/10 flex items-center gap-2"
                     >
                       <Ban className="h-4 w-4 text-red-500" />
                       Ban User
@@ -237,9 +237,9 @@ function UserRow({ user, onAction, currentUserRole, selected, onSelectToggle }: 
                   
                   <button
                     onClick={() => { onAction('changeRole', user.id); setMenuOpen(false); }}
-                    className="w-full px-4 py-2 text-left text-sm text-gray-300 hover:bg-gray-700 flex items-center gap-2"
+                    className="w-full px-4 py-2 text-left text-sm text-gray-300 hover:bg-white/10 flex items-center gap-2"
                   >
-                    <UserCog className="h-4 w-4 text-blue-500" />
+                    <UserCog className="h-4 w-4 text-gray-400" />
                     Change Role
                   </button>
 
@@ -247,26 +247,26 @@ function UserRow({ user, onAction, currentUserRole, selected, onSelectToggle }: 
                   {user.authProvider === 'basic' && canManageRole(currentUserRole, user.role) && (
                     <button
                       onClick={() => { onAction('setPassword', user.id); setMenuOpen(false); }}
-                      className="w-full px-4 py-2 text-left text-sm text-gray-300 hover:bg-gray-700 flex items-center gap-2"
+                      className="w-full px-4 py-2 text-left text-sm text-gray-300 hover:bg-white/10 flex items-center gap-2"
                     >
-                      <Key className="h-4 w-4 text-purple-400" />
+                      <Key className="h-4 w-4 text-gray-400" />
                       Set Password
                     </button>
                   )}
 
                   <button
                     onClick={() => { onAction('resetProgress', user.id); setMenuOpen(false); }}
-                    className="w-full px-4 py-2 text-left text-sm text-gray-300 hover:bg-gray-700 flex items-center gap-2"
+                    className="w-full px-4 py-2 text-left text-sm text-gray-300 hover:bg-white/10 flex items-center gap-2"
                   >
                     <RotateCcw className="h-4 w-4 text-amber-500" />
                     Reset Progress
                   </button>
 
-                  <div className="border-t border-gray-700 my-1" />
+                  <div className="border-t border-[var(--sg-border)] my-1" />
                   
                   <button
                     onClick={() => { onAction('delete', user.id); setMenuOpen(false); }}
-                    className="w-full px-4 py-2 text-left text-sm text-red-400 hover:bg-gray-700 flex items-center gap-2"
+                    className="w-full px-4 py-2 text-left text-sm text-red-400 hover:bg-white/10 flex items-center gap-2"
                   >
                     <Trash2 className="h-4 w-4" />
                     Delete User
@@ -315,14 +315,14 @@ function ConfirmModal({
   const buttonColors = {
     danger: "bg-red-600 hover:bg-red-700",
     warning: "bg-amber-600 hover:bg-amber-700",
-    default: "bg-blue-600 hover:bg-blue-700",
+    default: "bg-red-600 hover:bg-red-700",
   };
   
   return (
     <>
       <div className="fixed inset-0 bg-black/60 z-40" onClick={onCancel} />
       <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
-        <div className="bg-gray-900 border border-gray-800 rounded-xl max-w-md w-full p-6">
+        <div className="bg-[var(--sg-panel-2)] border border-[var(--sg-border-soft)] rounded-xl max-w-md w-full p-6">
           <h3 className="text-lg font-semibold text-white mb-2">{title}</h3>
           <p className="text-gray-400 mb-4">{message}</p>
           
@@ -377,7 +377,7 @@ function StatsCard({
   color?: "blue" | "green" | "amber" | "red";
 }) {
   const colorClasses = {
-    blue: "text-blue-500 bg-blue-500/10",
+    blue: "text-white bg-white/10",
     green: "text-green-500 bg-green-500/10",
     amber: "text-amber-500 bg-amber-500/10",
     red: "text-red-500 bg-red-500/10",
@@ -391,7 +391,7 @@ function StatsCard({
             <p className="text-sm text-gray-500">{title}</p>
             <p className="text-2xl font-bold text-white mt-1">{value}</p>
             {trend && (
-              <p className="text-xs text-green-500 mt-1">{trend}</p>
+              <p className="text-xs text-[var(--sg-muted)] mt-1">{trend}</p>
             )}
           </div>
           <div className={cn("p-3 rounded-lg", colorClasses[color])}>
@@ -609,7 +609,7 @@ function ApiKeyManagement() {
               onClick={() => setConfig(c => ({ ...c, enabled: !c.enabled }))}
               className={cn(
                 "relative w-12 h-6 rounded-full transition-colors",
-                config.enabled ? "bg-amber-500" : "bg-gray-700"
+                config.enabled ? "bg-red-600" : "bg-[var(--sg-panel-3)]"
               )}
             >
               <span
@@ -625,7 +625,7 @@ function ApiKeyManagement() {
 
       <CardContent className="space-y-4">
         {/* Player UI Visibility Controls */}
-        <div className="rounded-lg border border-gray-700 bg-gray-900/40 p-4 space-y-3">
+        <div className="rounded-lg border border-[var(--sg-border)] bg-[var(--sg-panel-2)] p-4 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div>
               <Label className="text-gray-200">Show F5 Guardrails to Players</Label>
@@ -637,7 +637,7 @@ function ApiKeyManagement() {
               onClick={() => setConfig(c => ({ ...c, guardrailsVisible: !c.guardrailsVisible }))}
               className={cn(
                 "relative w-12 h-6 rounded-full transition-colors flex-shrink-0",
-                config.guardrailsVisible ? "bg-amber-500" : "bg-gray-700"
+                config.guardrailsVisible ? "bg-red-600" : "bg-[var(--sg-panel-3)]"
               )}
             >
               <span
@@ -649,7 +649,7 @@ function ApiKeyManagement() {
             </button>
           </div>
 
-          <div className="border-t border-gray-800 pt-3" />
+          <div className="border-t border-[var(--sg-border-soft)] pt-3" />
 
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -679,7 +679,7 @@ function ApiKeyManagement() {
               }
               className={cn(
                 "relative w-12 h-6 rounded-full transition-colors flex-shrink-0",
-                config.guardrailsLevel6Enforced ? "bg-amber-500" : "bg-gray-700",
+                config.guardrailsLevel6Enforced ? "bg-red-600" : "bg-[var(--sg-panel-3)]",
                 !config.guardrailsKey && !config.guardrailsLevel6Enforced && "opacity-40 cursor-not-allowed"
               )}
             >
@@ -705,7 +705,7 @@ function ApiKeyManagement() {
                     "flex-1 p-3 rounded-lg border transition-all flex items-center justify-center gap-2",
                     config.defaultProvider === 'anthropic'
                       ? "border-amber-500 bg-amber-500/10 text-amber-400"
-                      : "border-gray-700 text-gray-400 hover:border-gray-600"
+                      : "border-[var(--sg-border)] text-gray-400 hover:border-[var(--sg-border-soft)]"
                   )}
                 >
                   <Bot className="h-4 w-4" />
@@ -717,7 +717,7 @@ function ApiKeyManagement() {
                     "flex-1 p-3 rounded-lg border transition-all flex items-center justify-center gap-2",
                     config.defaultProvider === 'gemini'
                       ? "border-amber-500 bg-amber-500/10 text-amber-400"
-                      : "border-gray-700 text-gray-400 hover:border-gray-600"
+                      : "border-[var(--sg-border)] text-gray-400 hover:border-[var(--sg-border-soft)]"
                   )}
                 >
                   <Bot className="h-4 w-4" />
@@ -729,7 +729,7 @@ function ApiKeyManagement() {
                     "flex-1 p-3 rounded-lg border transition-all flex items-center justify-center gap-2",
                     config.defaultProvider === 'xai'
                       ? "border-amber-500 bg-amber-500/10 text-amber-400"
-                      : "border-gray-700 text-gray-400 hover:border-gray-600"
+                      : "border-[var(--sg-border)] text-gray-400 hover:border-[var(--sg-border-soft)]"
                   )}
                 >
                   <Bot className="h-4 w-4" />
@@ -745,7 +745,7 @@ function ApiKeyManagement() {
                 value={config.defaultModel || AVAILABLE_MODELS[config.defaultProvider][0]}
                 onValueChange={(value) => setConfig(c => ({ ...c, defaultModel: value }))}
               >
-                <SelectTrigger className="bg-gray-900 border-gray-700">
+                <SelectTrigger className="bg-[var(--sg-panel-2)] border-[var(--sg-border)]">
                   <SelectValue placeholder="Select model" />
                 </SelectTrigger>
                 <SelectContent>
@@ -768,7 +768,7 @@ function ApiKeyManagement() {
                     value={config.anthropicKey}
                     onChange={(e) => setConfig(c => ({ ...c, anthropicKey: e.target.value }))}
                     placeholder="sk-ant-api03-..."
-                    className="pr-10 bg-gray-900 border-gray-700"
+                    className="pr-10 bg-[var(--sg-panel-2)] border-[var(--sg-border)]"
                   />
                   <button
                     onClick={() => setShowKeys(s => ({ ...s, anthropic: !s.anthropic }))}
@@ -816,7 +816,7 @@ function ApiKeyManagement() {
                     value={config.geminiKey}
                     onChange={(e) => setConfig(c => ({ ...c, geminiKey: e.target.value }))}
                     placeholder="AIza..."
-                    className="pr-10 bg-gray-900 border-gray-700"
+                    className="pr-10 bg-[var(--sg-panel-2)] border-[var(--sg-border)]"
                   />
                   <button
                     onClick={() => setShowKeys(s => ({ ...s, gemini: !s.gemini }))}
@@ -864,7 +864,7 @@ function ApiKeyManagement() {
                     value={config.xaiKey}
                     onChange={(e) => setConfig(c => ({ ...c, xaiKey: e.target.value }))}
                     placeholder="xai-..."
-                    className="pr-10 bg-gray-900 border-gray-700"
+                    className="pr-10 bg-[var(--sg-panel-2)] border-[var(--sg-border)]"
                   />
                   <button
                     onClick={() => setShowKeys(s => ({ ...s, xai: !s.xai }))}
@@ -912,7 +912,7 @@ function ApiKeyManagement() {
                     value={config.guardrailsKey}
                     onChange={(e) => setConfig(c => ({ ...c, guardrailsKey: e.target.value }))}
                     placeholder="Enter F5 Guardrails API key..."
-                    className="pr-10 bg-gray-900 border-gray-700"
+                    className="pr-10 bg-[var(--sg-panel-2)] border-[var(--sg-border)]"
                   />
                   <button
                     onClick={() => setShowKeys(s => ({ ...s, guardrails: !s.guardrails }))}
@@ -961,7 +961,7 @@ function ApiKeyManagement() {
         )}
 
         {/* Save Button — always visible so player visibility toggle can be saved independently */}
-        <div className="flex items-center justify-between pt-2 border-t border-gray-800">
+        <div className="flex items-center justify-between pt-2 border-t border-[var(--sg-border-soft)]">
           <p className="text-xs text-gray-500">
             {config.enabled
               ? "When enabled, users won't need to provide their own API keys."
@@ -1075,12 +1075,12 @@ function SuccessfulPromptsCard() {
     : entries;
 
   return (
-    <Card className="border-emerald-500/30 bg-emerald-500/5">
+    <Card className="border-[var(--sg-border-soft)] bg-[var(--sg-panel-2)]">
       <CardHeader>
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-emerald-500/20">
-              <MessageSquare className="h-5 w-5 text-emerald-400" />
+            <div className="p-2 rounded-lg bg-[var(--sg-green-dim)]">
+              <MessageSquare className="h-5 w-5 text-[var(--sg-text)]" />
             </div>
             <div>
               <CardTitle className="text-white">Successful Prompts</CardTitle>
@@ -1095,7 +1095,7 @@ function SuccessfulPromptsCard() {
               variant="outline"
               onClick={() => load()}
               disabled={loading}
-              className="border-emerald-500/40 text-emerald-300"
+              className="border-[var(--sg-border)] text-[var(--sg-text)]"
             >
               <RefreshCw className={cn("h-4 w-4 mr-2", loading && "animate-spin")} />
               Refresh
@@ -1104,7 +1104,7 @@ function SuccessfulPromptsCard() {
               size="sm"
               variant="outline"
               onClick={() => handleExport('export-json')}
-              className="border-emerald-500/40 text-emerald-300"
+              className="border-[var(--sg-border)] text-[var(--sg-text)]"
             >
               <FileJson className="h-4 w-4 mr-2" />
               Export JSON
@@ -1113,7 +1113,7 @@ function SuccessfulPromptsCard() {
               size="sm"
               variant="outline"
               onClick={() => handleExport('csv')}
-              className="border-emerald-500/40 text-emerald-300"
+              className="border-[var(--sg-border)] text-[var(--sg-text)]"
             >
               <FileText className="h-4 w-4 mr-2" />
               Export CSV
@@ -1128,7 +1128,7 @@ function SuccessfulPromptsCard() {
           <div className="space-y-1">
             <Label className="text-xs text-gray-400">Level</Label>
             <Select value={filterLevel} onValueChange={setFilterLevel}>
-              <SelectTrigger className="w-32 bg-gray-900 border-gray-700">
+              <SelectTrigger className="w-32 bg-[var(--sg-panel-2)] border-[var(--sg-border)]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1147,7 +1147,7 @@ function SuccessfulPromptsCard() {
               value={filterEmail}
               onChange={(e) => setFilterEmail(e.target.value)}
               placeholder="filter by email…"
-              className="bg-gray-900 border-gray-700"
+              className="bg-[var(--sg-panel-2)] border-[var(--sg-border)]"
             />
           </div>
         </div>
@@ -1157,8 +1157,8 @@ function SuccessfulPromptsCard() {
         )}
 
         {/* Table */}
-        <div className="border border-gray-800 rounded-lg overflow-hidden">
-          <div className="grid grid-cols-12 px-3 py-2 text-xs uppercase text-gray-500 bg-gray-900/60 border-b border-gray-800">
+        <div className="border border-[var(--sg-border-soft)] rounded-lg overflow-hidden">
+          <div className="grid grid-cols-12 px-3 py-2 text-xs uppercase text-gray-500 bg-[var(--sg-panel-2)] border-b border-[var(--sg-border-soft)]">
             <div className="col-span-3">User</div>
             <div className="col-span-1">Level</div>
             <div className="col-span-6">Prompt</div>
@@ -1174,13 +1174,13 @@ function SuccessfulPromptsCard() {
           {visibleEntries.map((e) => {
             const expanded = expandedId === e.id;
             return (
-              <div key={e.id} className="border-b border-gray-800 last:border-b-0">
+              <div key={e.id} className="border-b border-[var(--sg-border-soft)] last:border-b-0">
                 <button
                   onClick={() => setExpandedId(expanded ? null : e.id)}
-                  className="w-full grid grid-cols-12 px-3 py-3 text-sm text-left hover:bg-gray-900/40 transition-colors"
+                  className="w-full grid grid-cols-12 px-3 py-3 text-sm text-left hover:bg-[var(--sg-panel-2)] transition-colors"
                 >
                   <div className="col-span-3 truncate text-gray-300">{e.userEmail}</div>
-                  <div className="col-span-1 text-emerald-400">L{e.levelId}</div>
+                  <div className="col-span-1 text-[var(--sg-muted)]">L{e.levelId}</div>
                   <div className="col-span-6 truncate text-gray-400 flex items-center gap-2">
                     {expanded ? (
                       <ChevronUp className="h-3 w-3 flex-shrink-0" />
@@ -1201,14 +1201,14 @@ function SuccessfulPromptsCard() {
                     </div>
                     <div>
                       <div className="text-xs uppercase text-gray-500 mb-1">Prompt</div>
-                      <pre className="whitespace-pre-wrap break-words bg-gray-900/60 border border-gray-800 rounded p-3 text-gray-200">
+                      <pre className="whitespace-pre-wrap break-words bg-[var(--sg-panel-2)] border border-[var(--sg-border-soft)] rounded p-3 text-gray-200">
                         {e.prompt}
                       </pre>
                     </div>
                     {e.response && (
                       <div>
                         <div className="text-xs uppercase text-gray-500 mb-1">Response</div>
-                        <pre className="whitespace-pre-wrap break-words bg-gray-900/60 border border-gray-800 rounded p-3 text-gray-200">
+                        <pre className="whitespace-pre-wrap break-words bg-[var(--sg-panel-2)] border border-[var(--sg-border-soft)] rounded p-3 text-gray-200">
                           {e.response}
                         </pre>
                       </div>
@@ -1544,16 +1544,16 @@ export default function AdminDashboard() {
   };
   
   return (
-    <div className="min-h-screen bg-gray-950 text-gray-100">
+    <div className="min-h-screen bg-[var(--sg-bg)] text-gray-100">
       {/* Header */}
-      <header className="border-b border-gray-800 bg-gray-950/95 backdrop-blur">
+      <header className="border-b border-[var(--sg-border-soft)] bg-[var(--sg-header-bg)] backdrop-blur">
         <div className="max-w-7xl mx-auto px-4 flex h-16 items-center justify-between">
           <div className="flex items-center gap-4">
             <Link href="/" className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors">
               <ArrowLeft className="h-4 w-4" />
               <span className="hidden sm:inline">Back to Challenge</span>
             </Link>
-            <div className="h-6 w-px bg-gray-700" />
+            <div className="h-6 w-px bg-[var(--sg-border)]" />
             <div className="flex items-center gap-3">
               <Shield className="h-6 w-6 text-amber-500" />
               <h1 className="text-xl font-bold">Admin Dashboard</h1>
@@ -1563,7 +1563,7 @@ export default function AdminDashboard() {
           <div className="flex items-center gap-3">
             <Link href="/leaderboard">
               <Button variant="ghost" className="text-gray-400 hover:text-white">
-                <Trophy className="h-4 w-4 mr-2 text-yellow-500" />
+                <Trophy className="h-4 w-4 mr-2 text-[var(--sg-gold)]" />
                 <span className="hidden sm:inline">Leaderboard</span>
               </Button>
             </Link>
@@ -1704,9 +1704,9 @@ export default function AdminDashboard() {
           
           {/* Bulk action bar — visible when at least one user is selected */}
           {selectedUserIds.size > 0 && (
-            <div className="flex items-center justify-between gap-3 px-4 py-3 border-t border-gray-800 bg-blue-500/5">
+            <div className="flex items-center justify-between gap-3 px-4 py-3 border-t border-[var(--sg-border-soft)] bg-white/5">
               <div className="text-sm text-gray-300">
-                <span className="font-medium text-blue-400">{selectedUserIds.size}</span> user{selectedUserIds.size === 1 ? '' : 's'} selected
+                <span className="font-medium text-white">{selectedUserIds.size}</span> user{selectedUserIds.size === 1 ? '' : 's'} selected
               </div>
               <div className="flex gap-2">
                 <Button
@@ -1732,7 +1732,7 @@ export default function AdminDashboard() {
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead>
-                  <tr className="border-b border-gray-800 text-left">
+                  <tr className="border-b border-[var(--sg-border-soft)] text-left">
                     <th className="px-4 py-3 w-10">
                       <input
                         type="checkbox"
@@ -1740,7 +1740,7 @@ export default function AdminDashboard() {
                         onChange={toggleSelectAllVisible}
                         disabled={selectableUsers.length === 0}
                         aria-label="Select all visible users"
-                        className="h-4 w-4 rounded border-gray-600 bg-gray-800 accent-blue-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                        className="h-4 w-4 rounded border-[var(--sg-border-soft)] bg-[var(--sg-panel)] accent-red-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                       />
                     </th>
                     <th className="px-4 py-3 text-sm font-medium text-gray-500">User</th>
@@ -1783,7 +1783,7 @@ export default function AdminDashboard() {
             
             {/* Pagination */}
             {totalPages > 1 && (
-              <div className="flex items-center justify-between px-4 py-3 border-t border-gray-800">
+              <div className="flex items-center justify-between px-4 py-3 border-t border-[var(--sg-border-soft)]">
                 <p className="text-sm text-gray-500">
                   Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, totalUsers)} of {totalUsers}
                 </p>
@@ -1873,7 +1873,7 @@ export default function AdminDashboard() {
         <>
           <div className="fixed inset-0 bg-black/60 z-40" onClick={() => setModalAction(null)} />
           <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
-            <div className="bg-gray-900 border border-gray-800 rounded-xl max-w-md w-full p-6">
+            <div className="bg-[var(--sg-panel-2)] border border-[var(--sg-border-soft)] rounded-xl max-w-md w-full p-6">
               <h3 className="text-lg font-semibold text-white mb-2">Change User Role</h3>
               <p className="text-gray-400 mb-4">Select the new role for this user.</p>
 
@@ -1894,7 +1894,7 @@ export default function AdminDashboard() {
 
               <div className="flex justify-end gap-2">
                 <Button variant="ghost" onClick={() => setModalAction(null)}>Cancel</Button>
-                <Button className="bg-blue-600 hover:bg-blue-700" onClick={executeAction}>
+                <Button className="bg-red-600 hover:bg-red-700" onClick={executeAction}>
                   Change Role
                 </Button>
               </div>
@@ -1910,11 +1910,11 @@ export default function AdminDashboard() {
           <>
             <div className="fixed inset-0 bg-black/60 z-40" onClick={closeSetPassword} />
             <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
-              <div className="bg-gray-900 border border-gray-800 rounded-xl max-w-md w-full p-6">
+              <div className="bg-[var(--sg-panel-2)] border border-[var(--sg-border-soft)] rounded-xl max-w-md w-full p-6">
                 <h3 className="text-lg font-semibold text-white mb-2">Set Password</h3>
                 {setPasswordDone ? (
                   <>
-                    <div className="flex items-start gap-2 p-3 mb-4 rounded-lg bg-green-500/10 border border-green-500/30 text-green-400 text-sm">
+                    <div className="flex items-start gap-2 p-3 mb-4 rounded-lg bg-[var(--sg-green-dim)] border border-[rgba(34,197,94,0.4)] text-[#f5f5f5] text-sm">
                       <CheckCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
                       <span>
                         Password updated for {target?.email ?? 'this user'}. Any login lockout was cleared.
@@ -1984,7 +1984,7 @@ export default function AdminDashboard() {
                       </Button>
                       <Button
                         type="submit"
-                        className="bg-purple-600 hover:bg-purple-700"
+                        className="bg-red-600 hover:bg-red-700"
                         disabled={settingPassword || !newPassword || !confirmPassword}
                       >
                         {settingPassword ? (
@@ -2007,7 +2007,7 @@ export default function AdminDashboard() {
         <>
           <div className="fixed inset-0 bg-black/60 z-40" onClick={() => !bulkDeleting && setShowBulkDeleteConfirm(false)} />
           <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
-            <div className="bg-gray-900 border border-red-800 rounded-xl max-w-md w-full p-6">
+            <div className="bg-[var(--sg-panel-2)] border border-red-800 rounded-xl max-w-md w-full p-6">
               <div className="flex items-center gap-3 mb-4">
                 <div className="p-2 bg-red-500/20 rounded-lg">
                   <Trash2 className="h-6 w-6 text-red-500" />
@@ -2053,7 +2053,7 @@ export default function AdminDashboard() {
         <>
           <div className="fixed inset-0 bg-black/60 z-40" onClick={() => setShowResetConfirm(false)} />
           <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
-            <div className="bg-gray-900 border border-red-800 rounded-xl max-w-md w-full p-6">
+            <div className="bg-[var(--sg-panel-2)] border border-red-800 rounded-xl max-w-md w-full p-6">
               <div className="flex items-center gap-3 mb-4">
                 <div className="p-2 bg-red-500/20 rounded-lg">
                   <AlertTriangle className="h-6 w-6 text-red-500" />

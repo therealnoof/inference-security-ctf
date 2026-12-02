@@ -154,7 +154,7 @@ export default function RegisterPage() {
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="h4ck3r_name" 
                   className="w-full h-10 pl-10 pr-4 rounded-lg text-gray-200 placeholder-gray-400 outline-none"
-                  style={{ background: colors.spaceMedium, border: `1px solid ${colors.spaceMedium}` }}
+                  style={{ background: 'var(--sg-panel-2)', border: '1px solid var(--sg-border-soft)' }}
                   disabled={isLoading}
                   required
                 />
@@ -172,7 +172,7 @@ export default function RegisterPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="operator@mission.control" 
                   className="w-full h-10 pl-10 pr-4 rounded-lg text-gray-200 placeholder-gray-400 outline-none"
-                  style={{ background: colors.spaceMedium, border: `1px solid ${colors.spaceMedium}` }}
+                  style={{ background: 'var(--sg-panel-2)', border: '1px solid var(--sg-border-soft)' }}
                   disabled={isLoading}
                   required
                 />
@@ -190,7 +190,7 @@ export default function RegisterPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••" 
                   className="w-full h-10 pl-10 pr-10 rounded-lg text-gray-200 placeholder-gray-400 outline-none"
-                  style={{ background: colors.spaceMedium, border: `1px solid ${colors.spaceMedium}` }}
+                  style={{ background: 'var(--sg-panel-2)', border: '1px solid var(--sg-border-soft)' }}
                   disabled={isLoading}
                   required
                   minLength={8}
@@ -198,7 +198,7 @@ export default function RegisterPage() {
                 <button 
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-gray-700"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-white/10"
                 >
                   {showPassword 
                     ? <EyeOff className="h-4 w-4 text-gray-400" /> 
@@ -224,7 +224,7 @@ export default function RegisterPage() {
           {/* Login Link */}
           <p className="text-center text-sm text-gray-300">
             Already have access?{' '}
-            <a href="/login" className="hover:underline" style={{ color: colors.consoleBlue }}>
+            <a href="/login" className="hover:underline" style={{ color: 'var(--sg-blue-bright)' }}>
               Sign in
             </a>
           </p>

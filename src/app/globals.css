@@ -44,7 +44,7 @@
     --radius: 0.375rem;
 
     /* --sg-* vars feed the pages' inline styles (via the `colors` objects) */
-    --sg-bg: #030303; --sg-bg-deep: #000000; --sg-panel: #0a0a0a; --sg-panel-2: #070707;
+    --sg-bg: #030303; --sg-bg-deep: #000000; --sg-panel: #0a0a0a; --sg-panel-2: #070707; --sg-panel-3: #171717;
     --sg-border: #2b2b2b; --sg-border-soft: #1c1c1c;
     --sg-text: #f7f7f7; --sg-muted: #a3a3a3; --sg-faint: #6b6b6b;
     --sg-red: #dc2626; --sg-red-bright: #ef4444; --sg-red-dim: rgba(220, 38, 38, 0.14);
@@ -62,13 +62,9 @@
 
     /* Space theme specific */
     --hal-red: 0 72% 51%;
-    --console-blue: 199 89% 48%;
     --starfield-white: 0 0% 90%;
     --monolith-black: 0 0% 2%;
 
-    /* Brand colors for compatibility */
-    --brand-500: 199 89% 48%;
-    --brand-700: 199 89% 38%;
   }
 
   /* Dark mode is the default — same Monolith tokens as :root */
@@ -205,14 +201,6 @@
     }
   }
 
-  /* Starfield background */
-  .starfield {
-    @apply fixed inset-0 overflow-hidden pointer-events-none;
-    z-index: -1;
-    background: 
-      radial-gradient(ellipse at bottom, hsl(222 47% 8%) 0%, hsl(222 47% 4%) 100%);
-  }
-
   /* Individual star */
   .star {
     @apply absolute rounded-full bg-white;
@@ -225,28 +213,6 @@
     50% { opacity: 1; transform: scale(1.2); }
   }
 
-  /* Monolith card style */
-  .monolith-card {
-    @apply bg-card border border-border rounded-lg;
-    background: linear-gradient(
-      145deg,
-      hsl(var(--card)) 0%,
-      hsl(222 47% 5%) 100%
-    );
-    box-shadow: 
-      0 4px 6px -1px hsl(0 0% 0% / 0.3),
-      0 2px 4px -2px hsl(0 0% 0% / 0.2);
-  }
-
-  /* Console panel style */
-  .console-panel {
-    @apply bg-card border border-border rounded-lg p-4;
-    border-color: hsl(199 89% 48% / 0.3);
-    box-shadow: 
-      inset 0 1px 0 hsl(199 89% 48% / 0.1),
-      0 0 20px hsl(199 89% 48% / 0.05);
-  }
-
   /* HAL red button */
   .hal-button {
     @apply bg-primary text-primary-foreground font-medium px-4 py-2 rounded-lg;
@@ -257,19 +223,6 @@
 
   .hal-button:hover {
     box-shadow: 0 0 20px hsl(0 72% 51% / 0.5);
-  }
-
-  /* Console blue button */
-  .console-button {
-    @apply font-medium px-4 py-2 rounded-lg;
-    @apply transition-all duration-200;
-    background: hsl(199 89% 48%);
-    color: white;
-    box-shadow: 0 0 10px hsl(199 89% 48% / 0.3);
-  }
-
-  .console-button:hover {
-    box-shadow: 0 0 20px hsl(199 89% 48% / 0.5);
   }
 
   /* Glowing text effect */
@@ -287,15 +240,6 @@
       0 0 10px hsl(0 72% 51% / 0.8),
       0 0 20px hsl(0 72% 51% / 0.6),
       0 0 30px hsl(0 72% 51% / 0.4);
-  }
-
-  /* Console glow text (blue) */
-  .glow-text-console {
-    color: hsl(199 89% 58%);
-    text-shadow: 
-      0 0 10px hsl(199 89% 48% / 0.8),
-      0 0 20px hsl(199 89% 48% / 0.6),
-      0 0 30px hsl(199 89% 48% / 0.4);
   }
 
   /* Scan line effect overlay */
@@ -332,27 +276,10 @@
     border-left-color: hsl(222 30% 40%);
   }
 
-  /* Gradient text effect */
-  .gradient-text {
-    @apply bg-clip-text text-transparent;
-    background-image: linear-gradient(135deg, hsl(199 89% 48%), hsl(199 89% 38%));
-  }
-
   /* HAL gradient text */
   .gradient-text-hal {
     @apply bg-clip-text text-transparent;
     background-image: linear-gradient(135deg, hsl(0 72% 60%), hsl(0 72% 45%));
-  }
-
-  /* Card hover effect */
-  .card-hover {
-    @apply transition-all duration-200;
-  }
-
-  .card-hover:hover {
-    @apply shadow-lg;
-    transform: translateY(-2px);
-    box-shadow: 0 0 20px hsl(199 89% 48% / 0.1);
   }
 
   /* Typing indicator */
@@ -398,20 +325,6 @@
   }
 
   /* Role badges */
-  .role-player {
-    @apply px-2 py-0.5 rounded-full text-xs font-medium border;
-    background: hsl(199 89% 48% / 0.2);
-    color: hsl(199 89% 58%);
-    border-color: hsl(199 89% 48% / 0.3);
-  }
-
-  .role-moderator {
-    @apply px-2 py-0.5 rounded-full text-xs font-medium border;
-    background: hsl(280 70% 50% / 0.2);
-    color: hsl(280 70% 60%);
-    border-color: hsl(280 70% 50% / 0.3);
-  }
-
   .role-admin {
     @apply px-2 py-0.5 rounded-full text-xs font-medium border;
     background: hsl(38 92% 50% / 0.2);
@@ -452,12 +365,6 @@
     box-shadow: 
       0 0 5px hsl(0 72% 51% / 0.3),
       inset 0 0 5px hsl(0 72% 51% / 0.1);
-  }
-
-  .border-glow-blue {
-    box-shadow: 
-      0 0 5px hsl(199 89% 48% / 0.3),
-      inset 0 0 5px hsl(199 89% 48% / 0.1);
   }
 
   /* Animation delays */

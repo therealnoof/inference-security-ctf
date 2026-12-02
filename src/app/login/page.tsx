@@ -163,9 +163,9 @@ export default function LoginPage() {
             <div
               className="flex items-center gap-2 p-3 mb-4 rounded-lg text-sm"
               style={{
-                background: 'rgba(34, 197, 94, 0.1)',
-                border: '1px solid rgba(34, 197, 94, 0.3)',
-                color: 'var(--sg-green)'
+                background: 'var(--sg-green-dim)',
+                border: '1px solid rgba(34, 197, 94, 0.4)',
+                color: '#f5f5f5'
               }}
             >
               <CheckCircle className="h-4 w-4 flex-shrink-0" />
@@ -203,8 +203,8 @@ export default function LoginPage() {
                   placeholder="operator@mission.control"
                   className="w-full h-10 pl-10 pr-4 rounded-lg text-gray-200 placeholder-gray-400 outline-none transition-colors focus:ring-1"
                   style={{
-                    background: colors.spaceMedium,
-                    border: `1px solid ${colors.spaceMedium}`,
+                    background: 'var(--sg-panel-2)',
+                    border: '1px solid var(--sg-border-soft)',
                   }}
                   disabled={isLoading}
                   required
@@ -225,8 +225,8 @@ export default function LoginPage() {
                   placeholder="••••••••"
                   className="w-full h-10 pl-10 pr-10 rounded-lg text-gray-200 placeholder-gray-400 outline-none transition-colors"
                   style={{
-                    background: colors.spaceMedium,
-                    border: `1px solid ${colors.spaceMedium}`
+                    background: 'var(--sg-panel-2)',
+                    border: '1px solid var(--sg-border-soft)'
                   }}
                   disabled={isLoading}
                   required
@@ -234,7 +234,7 @@ export default function LoginPage() {
                 <button 
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-gray-700"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-white/10"
                 >
                   {showPassword 
                     ? <EyeOff className="h-4 w-4 text-gray-400" /> 
@@ -283,7 +283,7 @@ export default function LoginPage() {
               type="button"
               onClick={() => handleOAuthLogin('google')}
               disabled={isLoading}
-              className="h-10 rounded-lg flex items-center justify-center gap-2 text-gray-300 transition-colors hover:bg-gray-800 disabled:opacity-50"
+              className="h-10 rounded-lg flex items-center justify-center gap-2 text-gray-300 transition-colors hover:bg-white/10 disabled:opacity-50"
               style={{ border: `1px solid ${colors.spaceMedium}` }}
             >
               <svg className="h-5 w-5" viewBox="0 0 24 24">
@@ -310,7 +310,7 @@ export default function LoginPage() {
               type="button"
               onClick={() => handleOAuthLogin('github')}
               disabled={isLoading}
-              className="h-10 rounded-lg flex items-center justify-center gap-2 text-gray-300 transition-colors hover:bg-gray-800 disabled:opacity-50"
+              className="h-10 rounded-lg flex items-center justify-center gap-2 text-gray-300 transition-colors hover:bg-white/10 disabled:opacity-50"
               style={{ border: `1px solid ${colors.spaceMedium}` }}
             >
               <Github className="h-5 w-5" />
@@ -324,7 +324,7 @@ export default function LoginPage() {
             <a 
               href="/register" 
               className="hover:underline"
-              style={{ color: colors.consoleBlue }}
+              style={{ color: 'var(--sg-blue-bright)' }}
             >
               Request access
             </a>

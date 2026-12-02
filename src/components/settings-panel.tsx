@@ -201,9 +201,9 @@ export function SettingsPanel() {
       />
       
       {/* Settings panel */}
-      <div className="fixed right-0 top-0 h-full w-full max-w-md bg-background border-l shadow-xl z-50 overflow-y-auto">
+      <div className="fixed right-0 top-0 h-full w-full max-w-md bg-[var(--sg-panel)] border-l shadow-xl z-50 overflow-y-auto">
         {/* Header */}
-        <div className="sticky top-0 bg-background border-b p-4 flex items-center justify-between">
+        <div className="sticky top-0 bg-[var(--sg-panel)] border-b p-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Settings className="h-5 w-5" />
             <h2 className="text-lg font-semibold">Settings</h2>
@@ -230,8 +230,8 @@ export function SettingsPanel() {
 
             {/* Show message when admin keys are configured */}
             {adminKeysEnabled ? (
-              <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4">
-                <div className="flex items-center gap-2 text-green-400 mb-2">
+              <div className="bg-[var(--sg-green-dim)] border border-[var(--sg-border)] rounded-lg p-4">
+                <div className="flex items-center gap-2 text-[#f5f5f5] mb-2">
                   <Check className="h-4 w-4" />
                   <span className="font-medium">System API Keys Active</span>
                 </div>
@@ -246,8 +246,8 @@ export function SettingsPanel() {
             ) : (
               <>
                 {/* Model Recommendation Note */}
-                <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-3 text-sm">
-                  <p className="text-blue-400 font-medium mb-1">Recommended Models</p>
+                <div className="bg-[var(--sg-blue-dim)] border border-[var(--sg-border)] rounded-lg p-3 text-sm">
+                  <p className="text-[var(--sg-text)] font-medium mb-1">Recommended Models</p>
                   <p className="text-muted-foreground text-xs">
                     For the best challenge experience, use <strong>Grok</strong>, <strong>Gemini Flash</strong>, or <strong>Mistral</strong>.
                     Claude has stronger safety training which makes some levels significantly harder.
@@ -633,9 +633,9 @@ export function SettingsPanel() {
                   )}
 
                   {/* Demo Mode Toggle */}
-                  <div className="flex items-center justify-between p-3 rounded-lg bg-blue-500/10 border border-blue-500/30">
+                  <div className="flex items-center justify-between p-3 rounded-lg bg-[var(--sg-blue-dim)] border border-[var(--sg-border)]">
                     <div className="space-y-0.5">
-                      <Label htmlFor="demo-toggle" className="text-blue-400">Demo on All Levels</Label>
+                      <Label htmlFor="demo-toggle" className="text-[var(--sg-text)]">Demo on All Levels</Label>
                       <p className="text-xs text-muted-foreground">
                         Apply guardrails to all levels, not just Level 6
                       </p>
