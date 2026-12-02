@@ -1562,7 +1562,7 @@ export default function AdminDashboard() {
 
           <div className="flex items-center gap-3">
             <Link href="/leaderboard">
-              <Button variant="ghost" className="text-gray-400 hover:text-white">
+              <Button variant="ghost" className="hover:bg-white/5 text-gray-400 hover:text-white">
                 <Trophy className="h-4 w-4 mr-2 text-[var(--sg-gold)]" />
                 <span className="hidden sm:inline">Leaderboard</span>
               </Button>
@@ -1573,7 +1573,7 @@ export default function AdminDashboard() {
             </Button>
             <Button
               variant="outline"
-              className="text-red-400 border-red-400/50 hover:bg-red-500/10"
+              className="text-red-400 border-red-400/50 hover:bg-red-500/10 hover:text-red-300"
               onClick={() => setShowResetConfirm(true)}
             >
               <RotateCcw className="h-4 w-4 mr-2" />

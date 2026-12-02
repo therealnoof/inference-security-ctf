@@ -477,7 +477,12 @@ body[data-screen="register"] #starfield { background: transparent; }
    translucent, so the artwork reads through the mission screen instead of
    hiding in the margins. */
 body[data-screen="mission"] .cine-discovery { opacity: 0.72; }
-body[data-screen="leaderboard"] .cine-jupiter { opacity: 0.9; }
+/* Jupiter is fully opaque and sits star-free: the starfield is a full-screen
+   layer painted above the art, so stars twinkled on the planet's face.
+   The art is a full-bleed opaque image, so there is no sky-only region to
+   keep stars in — hiding the starfield on this screen is the exact fix. */
+body[data-screen="leaderboard"] .cine-jupiter { opacity: 1; }
+body[data-screen="leaderboard"] #starfield { display: none; }
 body[data-screen="login"] .cine-earth,
 body[data-screen="register"] .cine-earth { opacity: 0.94; }
 
