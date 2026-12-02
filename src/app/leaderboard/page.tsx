@@ -20,7 +20,6 @@ import {
   Clock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { VariantSwitcher } from "@/components/variant-switcher";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { User } from "@/types/auth";
 
@@ -215,8 +214,6 @@ export default function LeaderboardPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            {/* Theme variant switcher — Discovery / HAL Red Alert / Monolith */}
-            <VariantSwitcher />
             <Link href="/">
               <Button variant="outline" className="border-gray-700 hover:border-gray-600">
                 <ArrowLeft className="h-4 w-4 mr-2" />

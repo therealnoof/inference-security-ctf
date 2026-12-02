@@ -11,7 +11,6 @@ import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import { Mail, KeyRound, Eye, EyeOff, LogIn, Github, AlertCircle, CheckCircle } from 'lucide-react';
-import { VariantSwitcher } from "@/components/variant-switcher";
 
 // HAL 9000 Eye Component with Pulsating Animation
 // -----------------------------------------------------------------------------
@@ -113,10 +112,7 @@ export default function LoginPage() {
     window.location.href = '/api/auth/signin/auth0';
   };
 
-  // Theme colors
-  // Theme colors — sourced from the active 2001 variant tokens (globals.css).
-  // Theme colors — sourced from the active 2001 variant tokens
-  // (body[data-variant] in globals.css); the switcher re-tokens these live.
+  // Theme colors — sourced from the Monolith theme tokens in globals.css.
   const colors = {
     halRed: 'var(--sg-red)',
     consoleBlue: 'var(--sg-blue)',
@@ -130,10 +126,6 @@ export default function LoginPage() {
       className="min-h-screen flex items-center justify-center p-4 relative"
       style={{ background: 'transparent' }}
     >
-      <div className="fixed top-4 right-4 z-20">
-        <VariantSwitcher />
-      </div>
-      
       <div className="w-full max-w-md relative z-10">
         {/* Logo with HAL Eye */}
         <div className="text-center mb-8">

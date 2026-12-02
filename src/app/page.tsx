@@ -31,7 +31,6 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/form-components";
 import { SettingsPanel } from "@/components/settings-panel";
-import { VariantSwitcher } from "@/components/variant-switcher";
 import { useCTFStore, useCurrentLevel, useIsLevelUnlocked, useIsLLMConfigured, getEffectiveLLMConfig, useIsGuardrailsConfigured } from "@/lib/store";
 import { CTF_LEVELS, Attempt } from "@/types";
 import { cn, generateId, formatNumber, getDifficultyBadge } from "@/lib/utils";
@@ -241,14 +240,14 @@ export default function Home() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Theme colors
-  // Theme colors — sourced from the active 2001 variant tokens
-  // (body[data-variant] in globals.css); the switcher re-tokens these live.
+  // Theme colors — sourced from the Monolith theme tokens in globals.css.
+  // The mission panels are translucent so the Discovery One backdrop reads
+  // through the console instead of hiding in the margins.
   const colors = {
     halRed: 'var(--sg-red)',
     consoleBlue: 'var(--sg-blue)',
     spaceBlack: 'var(--sg-bg)',
-    spaceDark: 'var(--sg-panel)',
+    spaceDark: 'color-mix(in srgb, var(--sg-panel) 80%, transparent)',
     spaceMedium: 'var(--sg-border)',
   };
 
@@ -551,9 +550,6 @@ export default function Home() {
               <Settings className="h-4 w-4 mr-2" />
               <span className="hidden sm:inline">Settings</span>
             </Button>
-
-            {/* Theme variant switcher — Discovery / HAL Red Alert / Monolith */}
-            <VariantSwitcher />
 
             {/* User info & Logout */}
             {session && (

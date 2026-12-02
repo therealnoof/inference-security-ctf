@@ -8,12 +8,11 @@
 //   admin       -> clean console, no artwork at all
 //
 // The layers are fixed, pointer-transparent, and their visibility is driven
-// purely by CSS off body[data-screen] / body[data-variant] (see globals.css),
-// so switching screens or theme variants is a class change, not a re-render.
+// purely by CSS off body[data-screen] (see globals.css), so switching screens
+// is a class change, not a re-render.
 //
-// The theme variant defaults to Monolith (grey/black) and is persisted in
-// localStorage across visits. Setting the attributes in useLayoutEffect
-// (before paint) avoids any flash of the wrong variant or backdrop.
+// Single theme: Monolith (grey/black). There is no variant switcher and no
+// variant logic — the tokens in globals.css are Monolith unconditionally.
 // =============================================================================
 
 "use client";
@@ -21,11 +20,7 @@
 import { useLayoutEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 
-export type ThemeVariant = "discovery" | "redalert" | "monolith";
 export type CtfScreen = "mission" | "leaderboard" | "login" | "register" | "admin";
-
-const VARIANTS: ThemeVariant[] = ["discovery", "redalert", "monolith"];
-const STORAGE_KEY = "sg-theme-variant";
 
 function screenForPath(pathname: string | null): CtfScreen {
   if (pathname === "/leaderboard") return "leaderboard";
@@ -49,20 +44,11 @@ export function ThemeAtmosphere() {
   const screen = screenForPath(pathname);
   const [stars, setStars] = useState<Star[]>([]);
 
-  // Apply screen + persisted variant before paint. Stars are generated
-  // client-side after mount so server/client markup never diverges.
+  // Apply the screen before paint so the right backdrop shows immediately.
+  // Stars are generated client-side after mount so server/client markup
+  // never diverges.
   useLayoutEffect(() => {
     document.body.dataset.screen = screen;
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved && (VARIANTS as string[]).includes(saved)) {
-        document.body.dataset.variant = saved;
-      } else {
-        document.body.dataset.variant = "monolith";
-      }
-    } catch {
-      document.body.dataset.variant = "monolith";
-    }
   }, [screen]);
 
   useLayoutEffect(() => {

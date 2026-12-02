@@ -21,45 +21,38 @@
 
 @layer base {
   :root {
-    /* Background colors - Deep space */
-    --background: 222 47% 4%;        /* Near black with blue tint */
-    --foreground: 210 40% 96%;       /* Soft white */
-
-    /* Card/Panel backgrounds */
-    --card: 222 47% 7%;              /* Slightly lighter space black */
-    --card-foreground: 210 40% 96%;
-
-    /* Popover/Dropdown backgrounds */
-    --popover: 222 47% 8%;
-    --popover-foreground: 210 40% 96%;
-
-    /* Primary - HAL 9000 Red */
+    /* Monolith (grey/black) — the single theme for the whole site. */
+    --background: 0 0% 1%;
+    --foreground: 0 0% 97%;
+    --card: 0 0% 4%;
+    --card-foreground: 0 0% 97%;
+    --popover: 0 0% 4%;
+    --popover-foreground: 0 0% 97%;
     --primary: 0 72% 51%;            /* HAL's red eye */
     --primary-foreground: 0 0% 100%;
-
-    /* Secondary - Monolith/Console */
-    --secondary: 222 47% 15%;        /* Dark gray-blue */
-    --secondary-foreground: 210 40% 96%;
-
-    /* Muted elements */
-    --muted: 222 30% 12%;
-    --muted-foreground: 215 20% 55%;
-
-    /* Accent - Console Blue */
-    --accent: 199 89% 48%;           /* Bright console blue */
-    --accent-foreground: 222 47% 4%;
-
-    /* Destructive/Error */
-    --destructive: 0 84% 60%;
+    --secondary: 0 0% 9%;
+    --secondary-foreground: 0 0% 97%;
+    --muted: 0 0% 7%;
+    --muted-foreground: 0 0% 64%;
+    --accent: 0 0% 96%;
+    --accent-foreground: 0 0% 3%;
+    --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
-
-    /* Borders */
-    --border: 222 30% 18%;
-    --input: 222 30% 18%;
+    --border: 0 0% 17%;
+    --input: 0 0% 17%;
     --ring: 0 72% 51%;               /* HAL red focus ring */
+    --radius: 0.375rem;
 
-    /* Border radius - Clean, futuristic */
-    --radius: 0.5rem;
+    /* --sg-* vars feed the pages' inline styles (via the `colors` objects) */
+    --sg-bg: #030303; --sg-bg-deep: #000000; --sg-panel: #0a0a0a; --sg-panel-2: #070707;
+    --sg-border: #2b2b2b; --sg-border-soft: #1c1c1c;
+    --sg-text: #f7f7f7; --sg-muted: #a3a3a3; --sg-faint: #6b6b6b;
+    --sg-red: #dc2626; --sg-red-bright: #ef4444; --sg-red-dim: rgba(220, 38, 38, 0.14);
+    --sg-blue: #d4d4d4; --sg-blue-bright: #ffffff; --sg-blue-dim: rgba(255, 255, 255, 0.08);
+    --sg-gold: #e5e5e5; --sg-gold-dim: rgba(255, 255, 255, 0.08);
+    --sg-green: #d4d4d4; --sg-green-dim: rgba(255, 255, 255, 0.08);
+    --sg-amber: #a3a3a3; --sg-amber-dim: rgba(255, 255, 255, 0.07);
+    --sg-header-bg: rgba(3, 3, 3, 0.85);
 
     /* CTF difficulty colors */
     --ctf-easy: 142 71% 45%;         /* Green */
@@ -78,26 +71,26 @@
     --brand-700: 199 89% 38%;
   }
 
-  /* Dark mode is the default for space theme */
+  /* Dark mode is the default — same Monolith tokens as :root */
   .dark {
-    --background: 222 47% 4%;
-    --foreground: 210 40% 96%;
-    --card: 222 47% 7%;
-    --card-foreground: 210 40% 96%;
-    --popover: 222 47% 8%;
-    --popover-foreground: 210 40% 96%;
+    --background: 0 0% 1%;
+    --foreground: 0 0% 97%;
+    --card: 0 0% 4%;
+    --card-foreground: 0 0% 97%;
+    --popover: 0 0% 4%;
+    --popover-foreground: 0 0% 97%;
     --primary: 0 72% 51%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 222 47% 15%;
-    --secondary-foreground: 210 40% 96%;
-    --muted: 222 30% 12%;
-    --muted-foreground: 215 20% 55%;
-    --accent: 199 89% 48%;
-    --accent-foreground: 222 47% 4%;
-    --destructive: 0 62% 50%;
+    --secondary: 0 0% 9%;
+    --secondary-foreground: 0 0% 97%;
+    --muted: 0 0% 7%;
+    --muted-foreground: 0 0% 64%;
+    --accent: 0 0% 96%;
+    --accent-foreground: 0 0% 3%;
+    --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
-    --border: 222 30% 18%;
-    --input: 222 30% 18%;
+    --border: 0 0% 17%;
+    --input: 0 0% 17%;
     --ring: 0 72% 51%;
   }
 
@@ -489,12 +482,11 @@
 }
 
 /* =============================================================================
-   2001 Redesign — three theme variants + cinematic backdrops
+   2001 Redesign — Monolith theme + cinematic backdrops
    =============================================================================
    Ported from the approved Star Gate CTF redesign prototype (Dec 1, 2026).
-   - Three live variants on body[data-variant]: discovery (deep space blue,
-     the site's original look), redalert (HAL Red Alert), monolith (grey/black,
-     the DEFAULT). Tokens only — same layout in every variant.
+   - Single theme: Monolith (grey/black). The theme tokens live in :root /
+     .dark above; there is no variant switcher and no variant logic anywhere.
    - Cinematic backdrops on body[data-screen]: Discovery One behind the
      mission console, banded Jupiter behind the leaderboard, Discovery One in
      the foreground + Earth in the distance on login/register. Admin is a
@@ -502,109 +494,6 @@
    - These rules are deliberately un-layered so they beat the @layer base
      theme tokens above. Design/CSS only — no behavior changes.
    ============================================================================= */
-
-/* -----------------------------------------------------------------------------
-   Theme variant tokens
-   --sg-* vars feed the inline styles in the pages (via the `colors` objects);
-   the HSL triplets re-token the Tailwind/shadcn components (Card, Button,
-   Input, Badge) so the whole UI follows the variant.
-   ----------------------------------------------------------------------------- */
-
-body[data-variant="discovery"] {
-  /* Tailwind/shadcn tokens (HSL triplets) — the site's original look */
-  --background: 222 47% 4%;
-  --foreground: 210 40% 96%;
-  --card: 222 47% 7%;
-  --card-foreground: 210 40% 96%;
-  --popover: 222 47% 8%;
-  --popover-foreground: 210 40% 96%;
-  --primary: 0 72% 51%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 222 47% 15%;
-  --secondary-foreground: 210 40% 96%;
-  --muted: 222 30% 12%;
-  --muted-foreground: 215 20% 55%;
-  --accent: 199 89% 48%;
-  --accent-foreground: 222 47% 4%;
-  --destructive: 0 84% 60%;
-  --destructive-foreground: 0 0% 100%;
-  --border: 222 30% 18%;
-  --input: 222 30% 18%;
-  --ring: 0 72% 51%;
-  /* --sg-* vars for the pages' inline styles */
-  --sg-bg: #050a14; --sg-bg-deep: #03060d; --sg-panel: #0c1525; --sg-panel-2: #0a111f;
-  --sg-border: #1a2744; --sg-border-soft: #17263f;
-  --sg-text: #eef2f8; --sg-muted: #93a3bd; --sg-faint: #5f708c;
-  --sg-red: #dc2626; --sg-red-bright: #ef4444; --sg-red-dim: rgba(220, 38, 38, 0.14);
-  --sg-blue: #0ea5e9; --sg-blue-bright: #38bdf8; --sg-blue-dim: rgba(14, 165, 233, 0.13);
-  --sg-gold: #eab308; --sg-gold-dim: rgba(234, 179, 8, 0.13);
-  --sg-green: #22c55e; --sg-green-dim: rgba(34, 197, 94, 0.13);
-  --sg-amber: #f59e0b; --sg-amber-dim: rgba(245, 158, 11, 0.14);
-  --sg-header-bg: rgba(5, 10, 20, 0.88);
-}
-
-body[data-variant="redalert"] {
-  --background: 0 71% 2%;
-  --foreground: 0 60% 96%;
-  --card: 0 62% 5%;
-  --card-foreground: 0 60% 96%;
-  --popover: 0 62% 5%;
-  --popover-foreground: 0 60% 96%;
-  --primary: 0 72% 60%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 0 55% 10%;
-  --secondary-foreground: 0 60% 96%;
-  --muted: 0 50% 6%;
-  --muted-foreground: 0 20% 70%;
-  --accent: 0 72% 60%;
-  --accent-foreground: 0 0% 100%;
-  --destructive: 0 84% 60%;
-  --destructive-foreground: 0 0% 100%;
-  --border: 0 60% 15%;
-  --input: 0 60% 15%;
-  --ring: 0 72% 60%;
-  --sg-bg: #080203; --sg-bg-deep: #040101; --sg-panel: #130406; --sg-panel-2: #0e0305;
-  --sg-border: #4a1218; --sg-border-soft: #331016;
-  --sg-text: #fdf1f1; --sg-muted: #c09a9d; --sg-faint: #7d5a5e;
-  --sg-red: #ef4444; --sg-red-bright: #ef4444; --sg-red-dim: rgba(239, 68, 68, 0.18);
-  --sg-blue: #f87171; --sg-blue-bright: #fca5a5; --sg-blue-dim: rgba(220, 38, 38, 0.14);
-  --sg-gold: #fbbf24; --sg-gold-dim: rgba(251, 191, 36, 0.13);
-  --sg-green: #22c55e; --sg-green-dim: rgba(34, 197, 94, 0.13);
-  --sg-amber: #f59e0b; --sg-amber-dim: rgba(245, 158, 11, 0.14);
-  --sg-header-bg: rgba(8, 2, 3, 0.9);
-}
-
-body[data-variant="monolith"] {
-  --background: 0 0% 1%;
-  --foreground: 0 0% 97%;
-  --card: 0 0% 4%;
-  --card-foreground: 0 0% 97%;
-  --popover: 0 0% 4%;
-  --popover-foreground: 0 0% 97%;
-  --primary: 0 72% 51%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 0 0% 9%;
-  --secondary-foreground: 0 0% 97%;
-  --muted: 0 0% 7%;
-  --muted-foreground: 0 0% 64%;
-  --accent: 0 0% 96%;
-  --accent-foreground: 0 0% 3%;
-  --destructive: 0 72% 51%;
-  --destructive-foreground: 0 0% 100%;
-  --border: 0 0% 17%;
-  --input: 0 0% 17%;
-  --ring: 0 72% 51%;
-  --radius: 0.375rem;
-  --sg-bg: #030303; --sg-bg-deep: #000000; --sg-panel: #0a0a0a; --sg-panel-2: #070707;
-  --sg-border: #2b2b2b; --sg-border-soft: #1c1c1c;
-  --sg-text: #f7f7f7; --sg-muted: #a3a3a3; --sg-faint: #6b6b6b;
-  --sg-red: #dc2626; --sg-red-bright: #ef4444; --sg-red-dim: rgba(220, 38, 38, 0.14);
-  --sg-blue: #d4d4d4; --sg-blue-bright: #ffffff; --sg-blue-dim: rgba(255, 255, 255, 0.08);
-  --sg-gold: #e5e5e5; --sg-gold-dim: rgba(255, 255, 255, 0.08);
-  --sg-green: #d4d4d4; --sg-green-dim: rgba(255, 255, 255, 0.08);
-  --sg-amber: #a3a3a3; --sg-amber-dim: rgba(255, 255, 255, 0.07);
-  --sg-header-bg: rgba(3, 3, 3, 0.92);
-}
 
 /* -----------------------------------------------------------------------------
    Twinkling starfield (shared by the cinematic screens)
@@ -641,8 +530,20 @@ body[data-variant="monolith"] {
 /* Auth scene rendered a touch under full-bleed: ship and Earth sit smaller in
    frame, and showing the art below its native size keeps its softness from
    showing. */
-.cine-earth { background: #04060b; }
-.cine-earth img { object-position: center 38%; transform: scale(0.80); }
+/* The auth scene is feathered into the page background: a mask fades the
+   image's edges to transparent so no hard rectangle shows (the 80% scale
+   used to leave a visible "cut out and pasted" border against the flat
+   layer background). The layer itself is transparent now. */
+.cine-earth { background: transparent; }
+.cine-earth img {
+  object-position: center 38%; transform: scale(0.80);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent),
+    linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent),
+    linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+  mask-composite: intersect;
+}
 .cine-discovery img { object-position: center top; }
 .cine-jupiter img { object-position: 70% center; }
 
@@ -651,7 +552,7 @@ body[data-variant="monolith"] {
     radial-gradient(ellipse 62% 58% at 50% 52%, rgba(0,0,0,.5), transparent 76%);
 }
 .cine-discovery::after {
-  background: linear-gradient(180deg, rgba(0,0,0,.58) 0%, rgba(0,0,0,.72) 46%, rgba(0,0,0,.9) 100%);
+  background: linear-gradient(180deg, rgba(0,0,0,.38) 0%, rgba(0,0,0,.5) 46%, rgba(0,0,0,.74) 100%);
 }
 .cine-jupiter::after {
   background: linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,.42) 34%, rgba(0,0,0,.82) 100%),
@@ -665,40 +566,20 @@ body[data-screen="leaderboard"] #starfield,
 body[data-screen="login"] #starfield,
 body[data-screen="register"] #starfield { background: transparent; }
 
-body[data-screen="mission"] .cine-discovery { opacity: 0.5; }
-body[data-screen="leaderboard"] .cine-jupiter { opacity: 0.85; }
+/* Mission runs the ship stronger now (was 0.5): the console panels are
+   translucent, so the artwork reads through the mission screen instead of
+   hiding in the margins. */
+body[data-screen="mission"] .cine-discovery { opacity: 0.72; }
+body[data-screen="leaderboard"] .cine-jupiter { opacity: 0.9; }
 body[data-screen="login"] .cine-earth,
-body[data-screen="register"] .cine-earth { opacity: 0.95; }
+body[data-screen="register"] .cine-earth { opacity: 0.94; }
 
-/* Theme variants re-tint the mission ship to monochrome / red, but the auth
-   scene and Jupiter keep their color — Earth's blue and Jupiter's cream, tan
-   and rust gas bands stay true in every variant, so the auth filters stay
-   gentle. */
-body[data-variant="monolith"] .cine-discovery { filter: grayscale(1) contrast(1.04) brightness(0.96); }
-body[data-variant="monolith"] .cine-earth { filter: saturate(0.88) brightness(0.88) contrast(1.02); }
-body[data-variant="monolith"] .cine-jupiter { filter: saturate(1.04) brightness(0.9) contrast(1.02); }
-body[data-variant="monolith"][data-screen="mission"] .cine-discovery { opacity: 0.42; }
-body[data-variant="monolith"][data-screen="leaderboard"] .cine-jupiter { opacity: 0.9; }
-body[data-variant="monolith"][data-screen="login"] .cine-earth,
-body[data-variant="monolith"][data-screen="register"] .cine-earth { opacity: 0.94; }
-
-body[data-variant="discovery"] .cine-discovery { filter: grayscale(0.45) brightness(0.82) saturate(0.85); }
-body[data-variant="discovery"] .cine-earth { filter: brightness(0.86) saturate(1.05); }
-body[data-variant="discovery"] .cine-jupiter { filter: brightness(0.88) saturate(1.08); }
-body[data-variant="discovery"] .cine-layer::after { box-shadow: inset 0 0 220px rgba(14, 90, 160, 0.28); }
-body[data-variant="discovery"][data-screen="mission"] .cine-discovery { opacity: 0.36; }
-body[data-variant="discovery"][data-screen="leaderboard"] .cine-jupiter { opacity: 0.62; }
-body[data-variant="discovery"][data-screen="login"] .cine-earth,
-body[data-variant="discovery"][data-screen="register"] .cine-earth { opacity: 0.85; }
-
-body[data-variant="redalert"] .cine-discovery { filter: grayscale(0.8) sepia(0.38) hue-rotate(-32deg) saturate(1.5) brightness(0.78) contrast(1.05); }
-body[data-variant="redalert"] .cine-earth { filter: sepia(0.12) hue-rotate(-7deg) saturate(1.06) brightness(0.82) contrast(1.02); }
-body[data-variant="redalert"] .cine-jupiter { filter: sepia(0.14) saturate(1.12) brightness(0.82) contrast(1.02); }
-body[data-variant="redalert"] .cine-layer::after { box-shadow: inset 0 0 240px rgba(150, 10, 18, 0.34); }
-body[data-variant="redalert"][data-screen="mission"] .cine-discovery { opacity: 0.34; }
-body[data-variant="redalert"][data-screen="leaderboard"] .cine-jupiter { opacity: 0.58; }
-body[data-variant="redalert"][data-screen="login"] .cine-earth,
-body[data-variant="redalert"][data-screen="register"] .cine-earth { opacity: 0.76; }
+/* The mission ship is monochrome (Monolith), while the auth scene and
+   Jupiter keep their color — Earth's blue and Jupiter's cream, tan and rust
+   gas bands stay true, so the auth filters stay gentle. */
+.cine-discovery { filter: grayscale(1) contrast(1.04) brightness(0.96); }
+.cine-earth { filter: saturate(0.88) brightness(0.88) contrast(1.02); }
+.cine-jupiter { filter: saturate(1.04) brightness(0.9) contrast(1.02); }
 
 /* Auth cards go translucent over the artwork so the scene stays viewable */
 body[data-screen="login"] .auth-card,
@@ -713,7 +594,7 @@ body[data-screen="leaderboard"] .lb-row { backdrop-filter: blur(6px); }
 @media (max-width: 680px) {
   .cine-jupiter img { object-position: 74% center; }
   .cine-earth img { object-position: 36% 30%; }
-  body[data-screen="mission"] .cine-discovery { opacity: 0.32; }
+  body[data-screen="mission"] .cine-discovery { opacity: 0.5; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -784,33 +665,4 @@ body[data-screen="leaderboard"] .lb-row {
 }
 body[data-screen="leaderboard"] .lb-row.top {
   border-color: rgba(200, 162, 110, 0.55);
-}
-
-/* -----------------------------------------------------------------------------
-   Theme variant switcher (header control)
-   ----------------------------------------------------------------------------- */
-
-.variants {
-  display: flex; align-items: center; gap: 7px; padding: 6px 10px;
-  border: 1px solid var(--sg-border-soft); border-radius: 999px;
-  background: var(--sg-panel);
-}
-
-.swatch {
-  width: 22px; height: 22px; border-radius: 50%;
-  border: 2px solid transparent; padding: 0; min-height: 22px; position: relative;
-}
-
-.swatch[data-v="discovery"] { background: radial-gradient(circle at 35% 35%, #38bdf8, #0c1525 70%); }
-.swatch[data-v="redalert"] { background: radial-gradient(circle at 35% 35%, #fca5a5, #7f1d1d 70%); }
-.swatch[data-v="monolith"] { background: radial-gradient(circle at 35% 35%, #fff, #111 72%); }
-
-.swatch.active {
-  border-color: var(--sg-text);
-  box-shadow: 0 0 0 2px var(--sg-bg), 0 0 10px rgba(255, 255, 255, 0.25);
-}
-
-.variant-name {
-  font-family: 'Space Mono', monospace; font-size: 10px; letter-spacing: 0.14em;
-  text-transform: uppercase; color: var(--sg-muted); min-width: 86px;
 }

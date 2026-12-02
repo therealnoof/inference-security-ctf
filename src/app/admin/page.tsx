@@ -55,7 +55,6 @@ import {
   ChevronUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { VariantSwitcher } from "@/components/variant-switcher";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/form-components";
@@ -1562,8 +1561,6 @@ export default function AdminDashboard() {
           </div>
 
           <div className="flex items-center gap-3">
-            {/* Theme variant switcher — Discovery / HAL Red Alert / Monolith */}
-            <VariantSwitcher />
             <Link href="/leaderboard">
               <Button variant="ghost" className="text-gray-400 hover:text-white">
                 <Trophy className="h-4 w-4 mr-2 text-yellow-500" />
