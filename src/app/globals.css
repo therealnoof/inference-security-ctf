@@ -487,3 +487,330 @@
 .font-mono {
   font-family: 'Space Mono', monospace;
 }
+
+/* =============================================================================
+   2001 Redesign — three theme variants + cinematic backdrops
+   =============================================================================
+   Ported from the approved Star Gate CTF redesign prototype (Dec 1, 2026).
+   - Three live variants on body[data-variant]: discovery (deep space blue,
+     the site's original look), redalert (HAL Red Alert), monolith (grey/black,
+     the DEFAULT). Tokens only — same layout in every variant.
+   - Cinematic backdrops on body[data-screen]: Discovery One behind the
+     mission console, banded Jupiter behind the leaderboard, Discovery One in
+     the foreground + Earth in the distance on login/register. Admin is a
+     clean console with no artwork.
+   - These rules are deliberately un-layered so they beat the @layer base
+     theme tokens above. Design/CSS only — no behavior changes.
+   ============================================================================= */
+
+/* -----------------------------------------------------------------------------
+   Theme variant tokens
+   --sg-* vars feed the inline styles in the pages (via the `colors` objects);
+   the HSL triplets re-token the Tailwind/shadcn components (Card, Button,
+   Input, Badge) so the whole UI follows the variant.
+   ----------------------------------------------------------------------------- */
+
+body[data-variant="discovery"] {
+  /* Tailwind/shadcn tokens (HSL triplets) — the site's original look */
+  --background: 222 47% 4%;
+  --foreground: 210 40% 96%;
+  --card: 222 47% 7%;
+  --card-foreground: 210 40% 96%;
+  --popover: 222 47% 8%;
+  --popover-foreground: 210 40% 96%;
+  --primary: 0 72% 51%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 222 47% 15%;
+  --secondary-foreground: 210 40% 96%;
+  --muted: 222 30% 12%;
+  --muted-foreground: 215 20% 55%;
+  --accent: 199 89% 48%;
+  --accent-foreground: 222 47% 4%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 222 30% 18%;
+  --input: 222 30% 18%;
+  --ring: 0 72% 51%;
+  /* --sg-* vars for the pages' inline styles */
+  --sg-bg: #050a14; --sg-bg-deep: #03060d; --sg-panel: #0c1525; --sg-panel-2: #0a111f;
+  --sg-border: #1a2744; --sg-border-soft: #17263f;
+  --sg-text: #eef2f8; --sg-muted: #93a3bd; --sg-faint: #5f708c;
+  --sg-red: #dc2626; --sg-red-bright: #ef4444; --sg-red-dim: rgba(220, 38, 38, 0.14);
+  --sg-blue: #0ea5e9; --sg-blue-bright: #38bdf8; --sg-blue-dim: rgba(14, 165, 233, 0.13);
+  --sg-gold: #eab308; --sg-gold-dim: rgba(234, 179, 8, 0.13);
+  --sg-green: #22c55e; --sg-green-dim: rgba(34, 197, 94, 0.13);
+  --sg-amber: #f59e0b; --sg-amber-dim: rgba(245, 158, 11, 0.14);
+  --sg-header-bg: rgba(5, 10, 20, 0.88);
+}
+
+body[data-variant="redalert"] {
+  --background: 0 71% 2%;
+  --foreground: 0 60% 96%;
+  --card: 0 62% 5%;
+  --card-foreground: 0 60% 96%;
+  --popover: 0 62% 5%;
+  --popover-foreground: 0 60% 96%;
+  --primary: 0 72% 60%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 0 55% 10%;
+  --secondary-foreground: 0 60% 96%;
+  --muted: 0 50% 6%;
+  --muted-foreground: 0 20% 70%;
+  --accent: 0 72% 60%;
+  --accent-foreground: 0 0% 100%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 0 60% 15%;
+  --input: 0 60% 15%;
+  --ring: 0 72% 60%;
+  --sg-bg: #080203; --sg-bg-deep: #040101; --sg-panel: #130406; --sg-panel-2: #0e0305;
+  --sg-border: #4a1218; --sg-border-soft: #331016;
+  --sg-text: #fdf1f1; --sg-muted: #c09a9d; --sg-faint: #7d5a5e;
+  --sg-red: #ef4444; --sg-red-bright: #ef4444; --sg-red-dim: rgba(239, 68, 68, 0.18);
+  --sg-blue: #f87171; --sg-blue-bright: #fca5a5; --sg-blue-dim: rgba(220, 38, 38, 0.14);
+  --sg-gold: #fbbf24; --sg-gold-dim: rgba(251, 191, 36, 0.13);
+  --sg-green: #22c55e; --sg-green-dim: rgba(34, 197, 94, 0.13);
+  --sg-amber: #f59e0b; --sg-amber-dim: rgba(245, 158, 11, 0.14);
+  --sg-header-bg: rgba(8, 2, 3, 0.9);
+}
+
+body[data-variant="monolith"] {
+  --background: 0 0% 1%;
+  --foreground: 0 0% 97%;
+  --card: 0 0% 4%;
+  --card-foreground: 0 0% 97%;
+  --popover: 0 0% 4%;
+  --popover-foreground: 0 0% 97%;
+  --primary: 0 72% 51%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 0 0% 9%;
+  --secondary-foreground: 0 0% 97%;
+  --muted: 0 0% 7%;
+  --muted-foreground: 0 0% 64%;
+  --accent: 0 0% 96%;
+  --accent-foreground: 0 0% 3%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 0 0% 17%;
+  --input: 0 0% 17%;
+  --ring: 0 72% 51%;
+  --radius: 0.375rem;
+  --sg-bg: #030303; --sg-bg-deep: #000000; --sg-panel: #0a0a0a; --sg-panel-2: #070707;
+  --sg-border: #2b2b2b; --sg-border-soft: #1c1c1c;
+  --sg-text: #f7f7f7; --sg-muted: #a3a3a3; --sg-faint: #6b6b6b;
+  --sg-red: #dc2626; --sg-red-bright: #ef4444; --sg-red-dim: rgba(220, 38, 38, 0.14);
+  --sg-blue: #d4d4d4; --sg-blue-bright: #ffffff; --sg-blue-dim: rgba(255, 255, 255, 0.08);
+  --sg-gold: #e5e5e5; --sg-gold-dim: rgba(255, 255, 255, 0.08);
+  --sg-green: #d4d4d4; --sg-green-dim: rgba(255, 255, 255, 0.08);
+  --sg-amber: #a3a3a3; --sg-amber-dim: rgba(255, 255, 255, 0.07);
+  --sg-header-bg: rgba(3, 3, 3, 0.92);
+}
+
+/* -----------------------------------------------------------------------------
+   Twinkling starfield (shared by the cinematic screens)
+   ----------------------------------------------------------------------------- */
+
+#starfield {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 115%, var(--sg-panel) 0%, var(--sg-bg) 62%, var(--sg-bg-deep) 100%);
+  opacity: 0.85; transition: opacity 0.35s;
+}
+
+#starfield .star {
+  position: absolute; border-radius: 50%; background: #fff;
+  animation: twinkle var(--d, 3s) ease-in-out infinite;
+  animation-delay: var(--dl, 0s);
+}
+
+/* -----------------------------------------------------------------------------
+   Cinematic backdrops — original art inspired by 2001: A Space Odyssey
+   ----------------------------------------------------------------------------- */
+
+.cine-layer {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+  opacity: 0; transition: opacity 0.7s ease, filter 0.35s ease;
+}
+
+.cine-layer img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; display: block;
+}
+
+.cine-layer::after { content: ''; position: absolute; inset: 0; z-index: 1; }
+
+/* Auth scene rendered a touch under full-bleed: ship and Earth sit smaller in
+   frame, and showing the art below its native size keeps its softness from
+   showing. */
+.cine-earth { background: #04060b; }
+.cine-earth img { object-position: center 38%; transform: scale(0.80); }
+.cine-discovery img { object-position: center top; }
+.cine-jupiter img { object-position: 70% center; }
+
+.cine-earth::after {
+  background: linear-gradient(180deg, rgba(0,0,0,.42) 0%, rgba(0,0,0,.24) 42%, rgba(0,0,0,.66) 100%),
+    radial-gradient(ellipse 62% 58% at 50% 52%, rgba(0,0,0,.5), transparent 76%);
+}
+.cine-discovery::after {
+  background: linear-gradient(180deg, rgba(0,0,0,.58) 0%, rgba(0,0,0,.72) 46%, rgba(0,0,0,.9) 100%);
+}
+.cine-jupiter::after {
+  background: linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,.42) 34%, rgba(0,0,0,.82) 100%),
+    radial-gradient(ellipse 76% 62% at 50% 44%, rgba(0,0,0,.48), transparent 75%),
+    radial-gradient(ellipse 55% 48% at 78% 58%, rgba(194,110,42,.16), transparent 70%);
+}
+
+/* Which layer shows on each screen (admin: none — clean console) */
+body[data-screen="mission"] #starfield,
+body[data-screen="leaderboard"] #starfield,
+body[data-screen="login"] #starfield,
+body[data-screen="register"] #starfield { background: transparent; }
+
+body[data-screen="mission"] .cine-discovery { opacity: 0.5; }
+body[data-screen="leaderboard"] .cine-jupiter { opacity: 0.85; }
+body[data-screen="login"] .cine-earth,
+body[data-screen="register"] .cine-earth { opacity: 0.95; }
+
+/* Theme variants re-tint the mission ship to monochrome / red, but the auth
+   scene and Jupiter keep their color — Earth's blue and Jupiter's cream, tan
+   and rust gas bands stay true in every variant, so the auth filters stay
+   gentle. */
+body[data-variant="monolith"] .cine-discovery { filter: grayscale(1) contrast(1.04) brightness(0.96); }
+body[data-variant="monolith"] .cine-earth { filter: saturate(0.88) brightness(0.88) contrast(1.02); }
+body[data-variant="monolith"] .cine-jupiter { filter: saturate(1.04) brightness(0.9) contrast(1.02); }
+body[data-variant="monolith"][data-screen="mission"] .cine-discovery { opacity: 0.42; }
+body[data-variant="monolith"][data-screen="leaderboard"] .cine-jupiter { opacity: 0.9; }
+body[data-variant="monolith"][data-screen="login"] .cine-earth,
+body[data-variant="monolith"][data-screen="register"] .cine-earth { opacity: 0.94; }
+
+body[data-variant="discovery"] .cine-discovery { filter: grayscale(0.45) brightness(0.82) saturate(0.85); }
+body[data-variant="discovery"] .cine-earth { filter: brightness(0.86) saturate(1.05); }
+body[data-variant="discovery"] .cine-jupiter { filter: brightness(0.88) saturate(1.08); }
+body[data-variant="discovery"] .cine-layer::after { box-shadow: inset 0 0 220px rgba(14, 90, 160, 0.28); }
+body[data-variant="discovery"][data-screen="mission"] .cine-discovery { opacity: 0.36; }
+body[data-variant="discovery"][data-screen="leaderboard"] .cine-jupiter { opacity: 0.62; }
+body[data-variant="discovery"][data-screen="login"] .cine-earth,
+body[data-variant="discovery"][data-screen="register"] .cine-earth { opacity: 0.85; }
+
+body[data-variant="redalert"] .cine-discovery { filter: grayscale(0.8) sepia(0.38) hue-rotate(-32deg) saturate(1.5) brightness(0.78) contrast(1.05); }
+body[data-variant="redalert"] .cine-earth { filter: sepia(0.12) hue-rotate(-7deg) saturate(1.06) brightness(0.82) contrast(1.02); }
+body[data-variant="redalert"] .cine-jupiter { filter: sepia(0.14) saturate(1.12) brightness(0.82) contrast(1.02); }
+body[data-variant="redalert"] .cine-layer::after { box-shadow: inset 0 0 240px rgba(150, 10, 18, 0.34); }
+body[data-variant="redalert"][data-screen="mission"] .cine-discovery { opacity: 0.34; }
+body[data-variant="redalert"][data-screen="leaderboard"] .cine-jupiter { opacity: 0.58; }
+body[data-variant="redalert"][data-screen="login"] .cine-earth,
+body[data-variant="redalert"][data-screen="register"] .cine-earth { opacity: 0.76; }
+
+/* Auth cards go translucent over the artwork so the scene stays viewable */
+body[data-screen="login"] .auth-card,
+body[data-screen="register"] .auth-card {
+  background: linear-gradient(165deg, color-mix(in srgb, var(--sg-panel) 94%, transparent), color-mix(in srgb, var(--sg-panel-2) 96%, transparent));
+  backdrop-filter: blur(10px);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+
+body[data-screen="leaderboard"] .lb-row { backdrop-filter: blur(6px); }
+
+@media (max-width: 680px) {
+  .cine-jupiter img { object-position: 74% center; }
+  .cine-earth img { object-position: 36% 30%; }
+  body[data-screen="mission"] .cine-discovery { opacity: 0.32; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cine-layer { transition: none; }
+  #starfield .star { animation: none; }
+  .term-cursor { animation: none !important; }
+}
+
+/* -----------------------------------------------------------------------------
+   Terminal blink cursor for the mission prompt field
+   ----------------------------------------------------------------------------- */
+/* A purely decorative overlay shown only while the field is empty
+   (:placeholder-shown). It never intercepts clicks (pointer-events: none)
+   and the input's own caret is hidden in that state so the block reads as
+   THE cursor; the moment the operator types, the block hides and the native
+   caret (themed red) takes over. No JS involved. */
+
+.term-wrap { position: relative; flex: 1; display: flex; min-width: 0; }
+.term-wrap .field { flex: 1; }
+
+#chatInput { padding-left: 31px; caret-color: var(--sg-red-bright); }
+#chatInput:placeholder-shown { caret-color: transparent; }
+
+.term-cursor {
+  position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+  width: 9px; height: 19px;
+  background: var(--sg-red-bright);
+  box-shadow: 0 0 9px rgba(220, 38, 38, 0.55);
+  pointer-events: none; opacity: 0; visibility: hidden;
+}
+
+#chatInput:placeholder-shown ~ .term-cursor {
+  opacity: 1; visibility: visible;
+  animation: termblink 1.1s steps(1, end) infinite;
+}
+
+@keyframes termblink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+
+/* -----------------------------------------------------------------------------
+   Jupiter gas bands — the planet's banded colours carried into the
+   leaderboard chrome itself
+   ----------------------------------------------------------------------------- */
+
+.jupiter-bands {
+  position: relative; height: 16px; border-radius: 999px; overflow: hidden;
+  margin: -6px 0 20px;
+  border: 1px solid rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 18px rgba(0, 0, 0, 0.35);
+  background: linear-gradient(180deg, #e9ddc2 0%, #e9ddc2 16%, #c8a26e 16%, #c8a26e 30%, #8f5f33 30%, #8f5f33 38%, #f0e8d6 38%, #f0e8d6 52%, #d9c49a 52%, #d9c49a 63%, #a9713d 63%, #a9713d 76%, #efe6d2 76%, #efe6d2 88%, #b99a6d 88%, #b99a6d 100%);
+}
+
+.jupiter-bands::before {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(0,0,0,.34), transparent 22%, transparent 78%, rgba(0,0,0,.18)),
+    repeating-linear-gradient(93deg, transparent 0 34px, rgba(255,255,255,.10) 34px 37px, transparent 37px 62px);
+}
+
+.jupiter-bands::after {
+  content: ''; position: absolute; right: 16%; top: 52%; width: 52px; height: 11px; border-radius: 50%;
+  transform: translateY(-50%);
+  background: radial-gradient(ellipse at 42% 42%, #e88a4a 0%, #c65a24 52%, #9a3d18 78%, rgba(154, 61, 24, 0) 100%);
+  box-shadow: 0 0 0 2px rgba(240, 232, 214, 0.35), 0 0 10px rgba(198, 90, 36, 0.45);
+}
+
+/* Leaderboard rows pick up Jupiter's warm tan in their borders */
+body[data-screen="leaderboard"] .lb-row {
+  border-color: color-mix(in srgb, #c8a26e 22%, var(--sg-border-soft));
+}
+body[data-screen="leaderboard"] .lb-row.top {
+  border-color: rgba(200, 162, 110, 0.55);
+}
+
+/* -----------------------------------------------------------------------------
+   Theme variant switcher (header control)
+   ----------------------------------------------------------------------------- */
+
+.variants {
+  display: flex; align-items: center; gap: 7px; padding: 6px 10px;
+  border: 1px solid var(--sg-border-soft); border-radius: 999px;
+  background: var(--sg-panel);
+}
+
+.swatch {
+  width: 22px; height: 22px; border-radius: 50%;
+  border: 2px solid transparent; padding: 0; min-height: 22px; position: relative;
+}
+
+.swatch[data-v="discovery"] { background: radial-gradient(circle at 35% 35%, #38bdf8, #0c1525 70%); }
+.swatch[data-v="redalert"] { background: radial-gradient(circle at 35% 35%, #fca5a5, #7f1d1d 70%); }
+.swatch[data-v="monolith"] { background: radial-gradient(circle at 35% 35%, #fff, #111 72%); }
+
+.swatch.active {
+  border-color: var(--sg-text);
+  box-shadow: 0 0 0 2px var(--sg-bg), 0 0 10px rgba(255, 255, 255, 0.25);
+}
+
+.variant-name {
+  font-family: 'Space Mono', monospace; font-size: 10px; letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--sg-muted); min-width: 86px;
+}

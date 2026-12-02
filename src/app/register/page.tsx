@@ -10,52 +10,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Mail, KeyRound, User, Eye, EyeOff, UserPlus, AlertCircle } from 'lucide-react';
-
-// Import shared components (HAL Eye and Starfield)
-// In production, these would be in a shared components folder
-
-const Starfield = () => {
-  const stars = Array.from({ length: 80 }, (_, i) => ({
-    id: i,
-    left: `${Math.random() * 100}%`,
-    top: `${Math.random() * 100}%`,
-    size: Math.random() * 2 + 1,
-    duration: Math.random() * 3 + 2,
-    delay: Math.random() * 3,
-  }));
-
-  return (
-    <div 
-      className="fixed inset-0 overflow-hidden pointer-events-none"
-      style={{ 
-        background: 'radial-gradient(ellipse at bottom, #0c1525 0%, #050a14 100%)',
-        zIndex: -1 
-      }}
-    >
-      {stars.map(star => (
-        <div
-          key={star.id}
-          className="absolute rounded-full bg-white"
-          style={{
-            left: star.left,
-            top: star.top,
-            width: star.size,
-            height: star.size,
-            animation: `twinkle ${star.duration}s ease-in-out infinite`,
-            animationDelay: `${star.delay}s`,
-            opacity: 0.6,
-          }}
-        />
-      ))}
-      <style jsx>{`
-        @keyframes twinkle {
-          0%, 100% { opacity: 0.3; }
-          50% { opacity: 1; }
-        }
-      `}</style>
-    </div>
-  );
-};
+import { VariantSwitcher } from "@/components/variant-switcher";
 
 const HalEye = ({ size = 48 }: { size?: number }) => (
   <div 
@@ -139,20 +94,25 @@ export default function RegisterPage() {
     }
   };
 
+  // Theme colors — sourced from the active 2001 variant tokens (globals.css).
+  // Theme colors — sourced from the active 2001 variant tokens
+  // (body[data-variant] in globals.css); the switcher re-tokens these live.
   const colors = {
-    halRed: '#dc2626',
-    consoleBlue: '#0ea5e9',
-    spaceBlack: '#050a14',
-    spaceDark: '#0c1525',
-    spaceMedium: '#1a2744',
+    halRed: 'var(--sg-red)',
+    consoleBlue: 'var(--sg-blue)',
+    spaceBlack: 'var(--sg-bg)',
+    spaceDark: 'var(--sg-panel)',
+    spaceMedium: 'var(--sg-border)',
   };
 
   return (
-    <div 
-      className="min-h-screen flex items-center justify-center p-4"
-      style={{ background: colors.spaceBlack }}
+    <div
+      className="min-h-screen flex items-center justify-center p-4 relative"
+      style={{ background: 'transparent' }}
     >
-      <Starfield />
+      <div className="fixed top-4 right-4 z-20">
+        <VariantSwitcher />
+      </div>
       
       <div className="w-full max-w-md relative z-10">
         {/* Logo */}
@@ -167,8 +127,8 @@ export default function RegisterPage() {
         </div>
         
         {/* Register Card */}
-        <div 
-          className="rounded-xl p-6 border"
+        <div
+          className="auth-card rounded-xl p-6 border"
           style={{ background: colors.spaceDark, borderColor: colors.spaceMedium }}
         >
           <h2 className="text-xl font-semibold text-white mb-6">

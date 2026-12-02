@@ -11,56 +11,8 @@ import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import { Mail, KeyRound, Eye, EyeOff, LogIn, Github, AlertCircle, CheckCircle } from 'lucide-react';
+import { VariantSwitcher } from "@/components/variant-switcher";
 
-// -----------------------------------------------------------------------------
-// Starfield Background Component
-// -----------------------------------------------------------------------------
-
-const Starfield = () => {
-  // Generate random stars on mount
-  const stars = Array.from({ length: 80 }, (_, i) => ({
-    id: i,
-    left: `${Math.random() * 100}%`,
-    top: `${Math.random() * 100}%`,
-    size: Math.random() * 2 + 1,
-    duration: Math.random() * 3 + 2,
-    delay: Math.random() * 3,
-  }));
-
-  return (
-    <div 
-      className="fixed inset-0 overflow-hidden pointer-events-none"
-      style={{ 
-        background: 'radial-gradient(ellipse at bottom, #0c1525 0%, #050a14 100%)',
-        zIndex: -1 
-      }}
-    >
-      {stars.map(star => (
-        <div
-          key={star.id}
-          className="absolute rounded-full bg-white"
-          style={{
-            left: star.left,
-            top: star.top,
-            width: star.size,
-            height: star.size,
-            animation: `twinkle ${star.duration}s ease-in-out infinite`,
-            animationDelay: `${star.delay}s`,
-            opacity: 0.6,
-          }}
-        />
-      ))}
-      <style jsx>{`
-        @keyframes twinkle {
-          0%, 100% { opacity: 0.3; }
-          50% { opacity: 1; }
-        }
-      `}</style>
-    </div>
-  );
-};
-
-// -----------------------------------------------------------------------------
 // HAL 9000 Eye Component with Pulsating Animation
 // -----------------------------------------------------------------------------
 
@@ -162,20 +114,25 @@ export default function LoginPage() {
   };
 
   // Theme colors
+  // Theme colors — sourced from the active 2001 variant tokens (globals.css).
+  // Theme colors — sourced from the active 2001 variant tokens
+  // (body[data-variant] in globals.css); the switcher re-tokens these live.
   const colors = {
-    halRed: '#dc2626',
-    consoleBlue: '#0ea5e9',
-    spaceBlack: '#050a14',
-    spaceDark: '#0c1525',
-    spaceMedium: '#1a2744',
+    halRed: 'var(--sg-red)',
+    consoleBlue: 'var(--sg-blue)',
+    spaceBlack: 'var(--sg-bg)',
+    spaceDark: 'var(--sg-panel)',
+    spaceMedium: 'var(--sg-border)',
   };
 
   return (
-    <div 
-      className="min-h-screen flex items-center justify-center p-4"
-      style={{ background: colors.spaceBlack }}
+    <div
+      className="min-h-screen flex items-center justify-center p-4 relative"
+      style={{ background: 'transparent' }}
     >
-      <Starfield />
+      <div className="fixed top-4 right-4 z-20">
+        <VariantSwitcher />
+      </div>
       
       <div className="w-full max-w-md relative z-10">
         {/* Logo with HAL Eye */}
@@ -195,11 +152,11 @@ export default function LoginPage() {
         </div>
         
         {/* Login Card */}
-        <div 
-          className="rounded-xl p-6 border"
-          style={{ 
-            background: colors.spaceDark, 
-            borderColor: colors.spaceMedium 
+        <div
+          className="auth-card rounded-xl p-6 border"
+          style={{
+            background: colors.spaceDark,
+            borderColor: colors.spaceMedium
           }}
         >
           <h2 
@@ -216,7 +173,7 @@ export default function LoginPage() {
               style={{
                 background: 'rgba(34, 197, 94, 0.1)',
                 border: '1px solid rgba(34, 197, 94, 0.3)',
-                color: '#4ade80'
+                color: 'var(--sg-green)'
               }}
             >
               <CheckCircle className="h-4 w-4 flex-shrink-0" />

@@ -20,57 +20,10 @@ import {
   Clock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { VariantSwitcher } from "@/components/variant-switcher";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { User } from "@/types/auth";
 
-// -----------------------------------------------------------------------------
-// Starfield Background Component
-// -----------------------------------------------------------------------------
-
-const Starfield = () => {
-  const stars = Array.from({ length: 80 }, (_, i) => ({
-    id: i,
-    left: `${Math.random() * 100}%`,
-    top: `${Math.random() * 100}%`,
-    size: Math.random() * 2 + 1,
-    duration: Math.random() * 3 + 2,
-    delay: Math.random() * 3,
-  }));
-
-  return (
-    <div
-      className="fixed inset-0 overflow-hidden pointer-events-none"
-      style={{
-        background: 'radial-gradient(ellipse at bottom, #0c1525 0%, #050a14 100%)',
-        zIndex: -1
-      }}
-    >
-      {stars.map(star => (
-        <div
-          key={star.id}
-          className="absolute rounded-full bg-white"
-          style={{
-            left: star.left,
-            top: star.top,
-            width: star.size,
-            height: star.size,
-            animation: `twinkle ${star.duration}s ease-in-out infinite`,
-            animationDelay: `${star.delay}s`,
-            opacity: 0.6,
-          }}
-        />
-      ))}
-      <style jsx>{`
-        @keyframes twinkle {
-          0%, 100% { opacity: 0.3; }
-          50% { opacity: 1; }
-        }
-      `}</style>
-    </div>
-  );
-};
-
-// -----------------------------------------------------------------------------
 // HAL Eye Component
 // -----------------------------------------------------------------------------
 
@@ -139,22 +92,22 @@ interface LeaderboardRowProps {
 }
 
 function LeaderboardRow({ user, rank }: LeaderboardRowProps) {
+  // Theme colors — sourced from the active 2001 variant tokens (globals.css).
   const colors = {
-    halRed: '#dc2626',
-    spaceDark: '#0c1525',
-    spaceMedium: '#1a2744',
+    halRed: 'var(--sg-red)',
+    spaceDark: 'var(--sg-panel)',
+    spaceMedium: 'var(--sg-border)',
   };
 
   const isTopThree = rank <= 3;
 
   return (
     <div
-      className={`flex items-center gap-4 p-4 rounded-lg border transition-all ${
-        isTopThree ? 'border-yellow-500/30' : ''
+      className={`lb-row flex items-center gap-4 p-4 rounded-lg border transition-all ${
+        isTopThree ? 'top' : ''
       }`}
       style={{
-        background: isTopThree ? 'rgba(234, 179, 8, 0.05)' : colors.spaceDark,
-        borderColor: isTopThree ? undefined : colors.spaceMedium,
+        background: isTopThree ? 'var(--sg-gold-dim)' : colors.spaceDark,
       }}
     >
       <RankBadge rank={rank} />
@@ -196,11 +149,12 @@ export default function LeaderboardPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Theme colors — sourced from the active 2001 variant tokens (globals.css).
   const colors = {
-    halRed: '#dc2626',
-    spaceBlack: '#050a14',
-    spaceDark: '#0c1525',
-    spaceMedium: '#1a2744',
+    halRed: 'var(--sg-red)',
+    spaceBlack: 'var(--sg-bg)',
+    spaceDark: 'var(--sg-panel)',
+    spaceMedium: 'var(--sg-border)',
   };
 
   useEffect(() => {
@@ -235,14 +189,13 @@ export default function LeaderboardPage() {
   };
 
   return (
-    <div className="min-h-screen" style={{ background: colors.spaceBlack }}>
-      <Starfield />
+    <div className="min-h-screen relative z-[1]" style={{ background: 'transparent' }}>
 
       {/* Header */}
       <header
         className="sticky top-0 z-30 border-b backdrop-blur-md"
         style={{
-          background: 'rgba(5, 10, 20, 0.9)',
+          background: 'var(--sg-header-bg)',
           borderColor: colors.spaceMedium,
         }}
       >
@@ -262,6 +215,8 @@ export default function LeaderboardPage() {
           </div>
 
           <div className="flex items-center gap-3">
+            {/* Theme variant switcher — Discovery / HAL Red Alert / Monolith */}
+            <VariantSwitcher />
             <Link href="/">
               <Button variant="outline" className="border-gray-700 hover:border-gray-600">
                 <ArrowLeft className="h-4 w-4 mr-2" />
@@ -305,6 +260,8 @@ export default function LeaderboardPage() {
           </CardHeader>
 
           <CardContent className="space-y-3">
+            {/* Jupiter gas bands — the planet's banded colours above the rankings */}
+            <div className="jupiter-bands" aria-hidden="true" />
             {loading ? (
               <div className="text-center py-12 text-gray-500">
                 <RefreshCw className="h-8 w-8 animate-spin mx-auto mb-4" />

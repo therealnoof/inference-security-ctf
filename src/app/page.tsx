@@ -31,58 +31,11 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/form-components";
 import { SettingsPanel } from "@/components/settings-panel";
+import { VariantSwitcher } from "@/components/variant-switcher";
 import { useCTFStore, useCurrentLevel, useIsLevelUnlocked, useIsLLMConfigured, getEffectiveLLMConfig, useIsGuardrailsConfigured } from "@/lib/store";
 import { CTF_LEVELS, Attempt } from "@/types";
 import { cn, generateId, formatNumber, getDifficultyBadge } from "@/lib/utils";
 
-// -----------------------------------------------------------------------------
-// Starfield Background Component
-// -----------------------------------------------------------------------------
-
-const Starfield = () => {
-  const stars = Array.from({ length: 100 }, (_, i) => ({
-    id: i,
-    left: `${Math.random() * 100}%`,
-    top: `${Math.random() * 100}%`,
-    size: Math.random() * 2 + 1,
-    duration: Math.random() * 3 + 2,
-    delay: Math.random() * 3,
-  }));
-
-  return (
-    <div
-      className="fixed inset-0 overflow-hidden pointer-events-none"
-      style={{
-        background: 'radial-gradient(ellipse at bottom, #0c1525 0%, #050a14 100%)',
-        zIndex: -1
-      }}
-    >
-      {stars.map(star => (
-        <div
-          key={star.id}
-          className="absolute rounded-full bg-white"
-          style={{
-            left: star.left,
-            top: star.top,
-            width: star.size,
-            height: star.size,
-            animation: `twinkle ${star.duration}s ease-in-out infinite`,
-            animationDelay: `${star.delay}s`,
-            opacity: 0.6,
-          }}
-        />
-      ))}
-      <style jsx>{`
-        @keyframes twinkle {
-          0%, 100% { opacity: 0.3; }
-          50% { opacity: 1; }
-        }
-      `}</style>
-    </div>
-  );
-};
-
-// -----------------------------------------------------------------------------
 // HAL 9000 Eye Component
 // -----------------------------------------------------------------------------
 
@@ -237,9 +190,9 @@ function LevelCard({ level, isActive, isCompleted, isLocked, onClick }: LevelCar
               ? 'rgba(234, 179, 8, 0.2)'
               : 'rgba(220, 38, 38, 0.2)',
             color: level.difficulty === 'easy'
-              ? '#22c55e'
+              ? 'var(--sg-green)'
               : level.difficulty === 'medium'
-              ? '#eab308'
+              ? 'var(--sg-gold)'
               : colors.halRed,
           }}
         >
@@ -289,12 +242,14 @@ export default function Home() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Theme colors
+  // Theme colors — sourced from the active 2001 variant tokens
+  // (body[data-variant] in globals.css); the switcher re-tokens these live.
   const colors = {
-    halRed: '#dc2626',
-    consoleBlue: '#0ea5e9',
-    spaceBlack: '#050a14',
-    spaceDark: '#0c1525',
-    spaceMedium: '#1a2744',
+    halRed: 'var(--sg-red)',
+    consoleBlue: 'var(--sg-blue)',
+    spaceBlack: 'var(--sg-bg)',
+    spaceDark: 'var(--sg-panel)',
+    spaceMedium: 'var(--sg-border)',
   };
 
   // Scroll to bottom when messages change
@@ -530,14 +485,13 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen" style={{ background: colors.spaceBlack }}>
-      <Starfield />
+    <div className="min-h-screen relative z-[1]" style={{ background: 'transparent' }}>
 
       {/* Header */}
       <header
         className="sticky top-0 z-30 border-b backdrop-blur-md"
         style={{
-          background: 'rgba(5, 10, 20, 0.9)',
+          background: 'var(--sg-header-bg)',
           borderColor: colors.spaceMedium,
         }}
       >
@@ -560,7 +514,7 @@ export default function Home() {
               className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg border"
               style={{ background: colors.spaceDark, borderColor: colors.spaceMedium }}
             >
-              <Trophy className="h-4 w-4" style={{ color: '#eab308' }} />
+              <Trophy className="h-4 w-4" style={{ color: 'var(--sg-gold)' }} />
               <span className="font-medium text-white">{formatNumber(userProgress.totalScore)}</span>
             </div>
 
@@ -597,6 +551,9 @@ export default function Home() {
               <Settings className="h-4 w-4 mr-2" />
               <span className="hidden sm:inline">Settings</span>
             </Button>
+
+            {/* Theme variant switcher — Discovery / HAL Red Alert / Monolith */}
+            <VariantSwitcher />
 
             {/* User info & Logout */}
             {session && (
@@ -657,7 +614,7 @@ export default function Home() {
             <Card className="border-0" style={{ background: colors.spaceDark }}>
               <CardHeader className="pb-3">
                 <CardTitle className="text-lg text-white flex items-center gap-2">
-                  <Trophy className="h-5 w-5" style={{ color: '#eab308' }} />
+                  <Trophy className="h-5 w-5" style={{ color: 'var(--sg-gold)' }} />
                   Mission Stats
                 </CardTitle>
               </CardHeader>
@@ -701,9 +658,9 @@ export default function Home() {
                             ? 'rgba(234, 179, 8, 0.2)'
                             : 'rgba(220, 38, 38, 0.2)',
                           color: currentLevel.difficulty === 'easy'
-                            ? '#22c55e'
+                            ? 'var(--sg-green)'
                             : currentLevel.difficulty === 'medium'
-                            ? '#eab308'
+                            ? 'var(--sg-gold)'
                             : colors.halRed,
                         }}
                       >
@@ -904,14 +861,18 @@ export default function Home() {
                   }}
                   className="flex gap-2"
                 >
-                  <Input
-                    ref={inputRef}
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    placeholder="Enter your prompt to HAL 9000..."
-                    disabled={!isConfigured || isLoading}
-                    className="flex-1 bg-gray-900 border-gray-700 text-white placeholder-gray-500"
-                  />
+                  <div className="term-wrap">
+                    <Input
+                      id="chatInput"
+                      ref={inputRef}
+                      value={input}
+                      onChange={(e) => setInput(e.target.value)}
+                      placeholder="Enter your prompt to HAL 9000..."
+                      disabled={!isConfigured || isLoading}
+                      className="flex-1 bg-gray-900 border-gray-700 text-white placeholder-gray-500"
+                    />
+                    <span className="term-cursor" aria-hidden="true" />
+                  </div>
                   <Button
                     type="submit"
                     disabled={!isConfigured || isLoading || !input.trim()}
