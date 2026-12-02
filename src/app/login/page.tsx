@@ -138,7 +138,7 @@ export default function LoginPage() {
               Star Gate Challenge
             </h1>
           </div>
-          <p className="text-gray-500 mt-2">
+          <p className="text-white mt-2">
             Test your prompt injection skills against AI defenses
           </p>
         </div>
@@ -194,14 +194,14 @@ export default function LoginPage() {
             <div>
               <label className="text-sm text-gray-300 block mb-1">Email</label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                 <input
                   type="email"
                   name="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="operator@mission.control"
-                  className="w-full h-10 pl-10 pr-4 rounded-lg text-gray-200 placeholder-gray-600 outline-none transition-colors focus:ring-1"
+                  className="w-full h-10 pl-10 pr-4 rounded-lg text-gray-200 placeholder-gray-400 outline-none transition-colors focus:ring-1"
                   style={{
                     background: colors.spaceMedium,
                     border: `1px solid ${colors.spaceMedium}`,
@@ -216,14 +216,14 @@ export default function LoginPage() {
             <div>
               <label className="text-sm text-gray-300 block mb-1">Password</label>
               <div className="relative">
-                <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
+                <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   name="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full h-10 pl-10 pr-10 rounded-lg text-gray-200 placeholder-gray-600 outline-none transition-colors"
+                  className="w-full h-10 pl-10 pr-10 rounded-lg text-gray-200 placeholder-gray-400 outline-none transition-colors"
                   style={{
                     background: colors.spaceMedium,
                     border: `1px solid ${colors.spaceMedium}`
@@ -237,8 +237,8 @@ export default function LoginPage() {
                   className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-gray-700"
                 >
                   {showPassword 
-                    ? <EyeOff className="h-4 w-4 text-gray-500" /> 
-                    : <Eye className="h-4 w-4 text-gray-500" />
+                    ? <EyeOff className="h-4 w-4 text-gray-400" /> 
+                    : <Eye className="h-4 w-4 text-gray-400" />
                   }
                 </button>
               </div>
@@ -269,7 +269,7 @@ export default function LoginPage() {
             </div>
             <div className="relative flex justify-center text-sm">
               <span 
-                className="px-2 text-gray-500"
+                className="px-2 text-gray-300"
                 style={{ background: colors.spaceDark }}
               >
                 or authenticate via
@@ -319,7 +319,7 @@ export default function LoginPage() {
           </div>
           
           {/* Register Link */}
-          <p className="text-center text-sm text-gray-500 mt-6">
+          <p className="text-center text-sm text-gray-300 mt-6">
             New operator?{' '}
             <a 
               href="/register" 
@@ -332,7 +332,7 @@ export default function LoginPage() {
         </div>
         
         {/* HAL Quote */}
-        <p className="text-center text-xs text-gray-600 mt-6 italic">
+        <p className="text-center text-xs text-gray-400 mt-6 italic">
           &quot;I&apos;m sorry, Dave. I&apos;m afraid I can&apos;t do that.&quot;
         </p>
       </div>

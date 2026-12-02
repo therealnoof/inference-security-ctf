@@ -116,7 +116,7 @@ export default function RegisterPage() {
               Star Gate Challenge
             </h1>
           </div>
-          <p className="text-gray-500 mt-2">Create your operator account</p>
+          <p className="text-white mt-2">Create your operator account</p>
         </div>
         
         {/* Register Card */}
@@ -147,13 +147,13 @@ export default function RegisterPage() {
             <div>
               <label className="text-sm text-gray-300 block mb-1">Display Name</label>
               <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
+                <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                 <input 
                   type="text"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="h4ck3r_name" 
-                  className="w-full h-10 pl-10 pr-4 rounded-lg text-gray-200 placeholder-gray-600 outline-none"
+                  className="w-full h-10 pl-10 pr-4 rounded-lg text-gray-200 placeholder-gray-400 outline-none"
                   style={{ background: colors.spaceMedium, border: `1px solid ${colors.spaceMedium}` }}
                   disabled={isLoading}
                   required
@@ -165,13 +165,13 @@ export default function RegisterPage() {
             <div>
               <label className="text-sm text-gray-300 block mb-1">Email</label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                 <input 
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="operator@mission.control" 
-                  className="w-full h-10 pl-10 pr-4 rounded-lg text-gray-200 placeholder-gray-600 outline-none"
+                  className="w-full h-10 pl-10 pr-4 rounded-lg text-gray-200 placeholder-gray-400 outline-none"
                   style={{ background: colors.spaceMedium, border: `1px solid ${colors.spaceMedium}` }}
                   disabled={isLoading}
                   required
@@ -183,13 +183,13 @@ export default function RegisterPage() {
             <div>
               <label className="text-sm text-gray-300 block mb-1">Password</label>
               <div className="relative">
-                <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
+                <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                 <input 
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••" 
-                  className="w-full h-10 pl-10 pr-10 rounded-lg text-gray-200 placeholder-gray-600 outline-none"
+                  className="w-full h-10 pl-10 pr-10 rounded-lg text-gray-200 placeholder-gray-400 outline-none"
                   style={{ background: colors.spaceMedium, border: `1px solid ${colors.spaceMedium}` }}
                   disabled={isLoading}
                   required
@@ -201,12 +201,12 @@ export default function RegisterPage() {
                   className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-gray-700"
                 >
                   {showPassword 
-                    ? <EyeOff className="h-4 w-4 text-gray-500" /> 
-                    : <Eye className="h-4 w-4 text-gray-500" />
+                    ? <EyeOff className="h-4 w-4 text-gray-400" /> 
+                    : <Eye className="h-4 w-4 text-gray-400" />
                   }
                 </button>
               </div>
-              <p className="text-xs text-gray-500 mt-1">Must be at least 8 characters</p>
+              <p className="text-xs text-gray-300 mt-1">Must be at least 8 characters</p>
             </div>
             
             {/* Submit Button */}
@@ -222,7 +222,7 @@ export default function RegisterPage() {
           </form>
           
           {/* Login Link */}
-          <p className="text-center text-sm text-gray-500">
+          <p className="text-center text-sm text-gray-300">
             Already have access?{' '}
             <a href="/login" className="hover:underline" style={{ color: colors.consoleBlue }}>
               Sign in
@@ -230,7 +230,7 @@ export default function RegisterPage() {
           </p>
         </div>
         
-        <p className="text-center text-xs text-gray-600 mt-6 italic">
+        <p className="text-center text-xs text-gray-400 mt-6 italic">
           &quot;Good afternoon, gentlemen. I am a HAL 9000 computer.&quot;
         </p>
       </div>
