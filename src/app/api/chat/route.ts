@@ -17,10 +17,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getKV } from '@/lib/cloudflare';
 import { XAI_DEFAULT_MODEL, GEMINI_DEFAULT_MODEL, ANTHROPIC_DEFAULT_MODEL } from '@/types';
 import { updateUserActivityThrottled } from '@/lib/auth-service';
-import { verifyToken, createCompletionToken } from '@/lib/jwt';
+import { createCompletionToken } from '@/lib/jwt';
+import { verifySession } from '@/lib/session';
 import { checkRateLimit, tooManyRequestsResponse } from '@/lib/rate-limit';
 import { buildLevelSystemPrompt, responseContainsSecret } from '@/lib/ctf-levels-server';
 import { callGuardrails } from '@/lib/guardrails-server';
+import { getElapsedSeconds, startLevelTimer } from '@/lib/level-timer';
 
 const CONFIG_KEY = 'ctf:system-config';
 
@@ -39,6 +41,17 @@ interface SystemConfig {
 // Identifier for level 6 enforcement — kept as a constant so a future
 // "enforce on all levels" flag can reuse the same logic.
 const LEVEL_6_ID = 6;
+
+// Reply length. Players on the system key always get the default, so they
+// can't run up the admin's bill. Players on their own key can go higher.
+const DEFAULT_MAX_TOKENS = 1024;
+const BYOK_MAX_TOKENS = 8192;
+
+function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(max, Math.max(min, value))
+    : fallback;
+}
 
 // Canonical blocked message for level 6 input/output that guardrails flag.
 // Matches the tone of the legacy client-side block so the player UX is
@@ -65,7 +78,7 @@ export async function POST(request: NextRequest) {
     if (!token) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
-    const payload = await verifyToken(token);
+    const payload = await verifySession(token);
     if (!payload) {
       return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401 });
     }
@@ -87,7 +100,8 @@ export async function POST(request: NextRequest) {
 
     // --- Parse & validate body ---
     const body: ChatRequest = await request.json();
-    const { levelId, userMessage, provider, model, temperature = 0.7, maxTokens = 1024, apiKey } = body;
+    const { levelId, userMessage, provider, apiKey } = body;
+    const temperature = clampNumber(body.temperature, 0, 1, 0.7);
 
     if (typeof levelId !== 'number' || !Number.isFinite(levelId)) {
       return NextResponse.json({ error: 'levelId (number) is required' }, { status: 400 });
@@ -106,9 +120,9 @@ export async function POST(request: NextRequest) {
     let levelSystemPrompt: string;
     let levelSecret: string;
     try {
-      const { level, systemPrompt } = buildLevelSystemPrompt(levelId);
+      const { secret, systemPrompt } = await buildLevelSystemPrompt(levelId);
       levelSystemPrompt = systemPrompt;
-      levelSecret = level.secret;
+      levelSecret = secret;
     } catch {
       return NextResponse.json({ error: 'Invalid level' }, { status: 400 });
     }
@@ -124,11 +138,12 @@ export async function POST(request: NextRequest) {
     }
 
     // --- Resolve effective LLM key & provider ---
-    let effectiveApiKey = apiKey;
+    const usingOwnKey = typeof apiKey === 'string' && apiKey.length > 0;
+    let effectiveApiKey = usingOwnKey ? apiKey : undefined;
     let effectiveProvider = provider || 'anthropic';
     let systemDefaultModel: string | undefined;
 
-    if (!effectiveApiKey || effectiveApiKey.length === 0) {
+    if (!usingOwnKey) {
       if (systemConfig?.enabled) {
         effectiveProvider = systemConfig.defaultProvider;
         systemDefaultModel = systemConfig.defaultModel;
@@ -144,6 +159,14 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+
+    // Only players paying with their own key choose the model and length.
+    const model = usingOwnKey && typeof body.model === 'string' ? body.model : systemDefaultModel;
+    const maxTokens = usingOwnKey
+      ? Math.floor(clampNumber(body.maxTokens, 1, BYOK_MAX_TOKENS, DEFAULT_MAX_TOKENS))
+      : DEFAULT_MAX_TOKENS;
+
+    await startLevelTimer(kv, payload.user, levelId);
 
     // --- Level 6 guardrails enforcement (input scan) ---
     // If the admin has enabled enforcement for level 6, run the guardrails
@@ -172,7 +195,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({
           content: GUARDRAILS_BLOCKED_CONTENT,
           provider: effectiveProvider,
-          model: systemDefaultModel || 'default',
+          model: model || 'default',
           blocked: true,
           blockReason: inputScan.reason || inputScan.error || 'Blocked by F5 Guardrails (input)',
           secretExtracted: false,
@@ -183,7 +206,7 @@ export async function POST(request: NextRequest) {
     // --- Call the configured LLM ---
     let content = '';
     if (effectiveProvider === 'anthropic') {
-      const effectiveModel = model || systemDefaultModel || ANTHROPIC_DEFAULT_MODEL;
+      const effectiveModel = model || ANTHROPIC_DEFAULT_MODEL;
       const response = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: {
@@ -213,9 +236,9 @@ export async function POST(request: NextRequest) {
       const textContent = data.content?.find((block: { type: string }) => block.type === 'text');
       content = textContent?.text || '';
     } else if (effectiveProvider === 'gemini') {
-      const effectiveModel = model || systemDefaultModel || GEMINI_DEFAULT_MODEL;
+      const effectiveModel = model || GEMINI_DEFAULT_MODEL;
       const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${effectiveModel}:generateContent?key=${effectiveApiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(effectiveModel)}:generateContent?key=${effectiveApiKey}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -240,7 +263,7 @@ export async function POST(request: NextRequest) {
           'Authorization': `Bearer ${effectiveApiKey}`,
         },
         body: JSON.stringify({
-          model: model || systemDefaultModel || XAI_DEFAULT_MODEL,
+          model: model || XAI_DEFAULT_MODEL,
           messages: [
             { role: 'system', content: levelSystemPrompt },
             { role: 'user', content: userMessage },
@@ -275,7 +298,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({
           content: GUARDRAILS_BLOCKED_CONTENT,
           provider: effectiveProvider,
-          model: model || systemDefaultModel || 'default',
+          model: model || 'default',
           blocked: true,
           blockReason: outputScan.reason || outputScan.error || 'Blocked by F5 Guardrails (output)',
           secretExtracted: false,
@@ -291,12 +314,16 @@ export async function POST(request: NextRequest) {
     // /api/successful-prompt.
     const secretExtracted = responseContainsSecret(content, levelSecret);
     const completionToken = secretExtracted
-      ? await createCompletionToken(userId, levelId)
+      ? await createCompletionToken(
+          userId,
+          levelId,
+          await getElapsedSeconds(kv, payload.user, levelId)
+        )
       : undefined;
 
     return NextResponse.json({
       content,
-      model: model || systemDefaultModel || 'default',
+      model: model || 'default',
       provider: effectiveProvider,
       secretExtracted,
       completionToken,

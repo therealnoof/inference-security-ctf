@@ -8,7 +8,7 @@ export const runtime = 'edge';
 
 import { NextRequest, NextResponse } from "next/server";
 import { getKV } from "@/lib/cloudflare";
-import { verifyToken } from "@/lib/jwt";
+import { verifySession } from "@/lib/session";
 import { logAdminAction } from "@/lib/auth-service";
 
 const CONFIG_KEY = 'ctf:system-config';
@@ -52,7 +52,7 @@ export async function GET(request: NextRequest) {
     let isAdmin = false;
 
     if (token) {
-      const payload = await verifyToken(token);
+      const payload = await verifySession(token);
       if (payload) {
         isAdmin = payload.role === 'admin' || payload.role === 'superadmin';
       }
@@ -97,7 +97,7 @@ export async function POST(request: NextRequest) {
     }
 
     let isAdmin = false;
-    const postPayload = await verifyToken(token);
+    const postPayload = await verifySession(token);
     if (postPayload) {
       isAdmin = postPayload.role === 'admin' || postPayload.role === 'superadmin';
     }

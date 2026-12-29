@@ -10,7 +10,8 @@ export const runtime = 'edge';
 import { NextRequest, NextResponse } from "next/server";
 import { loginWithCredentials, registerUser, getUserByEmail, getLoginBlockReason } from "@/lib/auth-service";
 import { getKV, getEnv } from "@/lib/cloudflare";
-import { createToken, verifyToken } from "@/lib/jwt";
+import { createToken } from "@/lib/jwt";
+import { verifySession } from "@/lib/session";
 import { checkLoginRateLimit, tooManyRequestsResponse } from "@/lib/rate-limit";
 
 // -----------------------------------------------------------------------------
@@ -238,7 +239,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ user: null });
     }
 
-    const user = await verifyToken(token);
+    const user = await verifySession(token);
     if (!user) {
       return NextResponse.json({ user: null });
     }

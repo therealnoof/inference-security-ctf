@@ -11,7 +11,7 @@
 ## Build & Run
 
 - Build: `npx next build`
-- Dev: `npx next dev`
+- Dev: `npx next dev` (local KV from `wrangler.dev.toml`, stored in `.wrangler/`)
 - Deploy: `npx wrangler pages deploy .vercel/output/static`
 - PATH may need: `/opt/homebrew/Cellar/node/25.8.0/bin` prepended on this machine
 
@@ -24,7 +24,7 @@ These MUST be set in Cloudflare environment (Pages > Settings > Environment Vari
 | `JWT_SECRET` | Yes | Min 32 characters. App hard-fails without it. |
 | `ADMIN_EMAIL` | Yes | Superadmin login email |
 | `ADMIN_PASSWORD` | Yes | Superadmin login password (auto-hashed on first login) |
-| `OPENAI_API_KEY` | For chat | Powers the CTF chat/challenge endpoint |
+| `LEVEL_1_SECRET` … `LEVEL_6_SECRET` | No | Choose a level's password. If unset, one is generated from `JWT_SECRET` |
 
 ## Architecture Constraints
 
@@ -47,7 +47,7 @@ These MUST be set in Cloudflare environment (Pages > Settings > Environment Vari
 - Token format: `base64url(payload).base64url(signature)` — exactly 2 dot-separated parts
 - Only signed tokens are accepted — no legacy/unsigned fallback
 - Brute force protection: 5 failed attempts = 15-minute lockout per email
-- Password hashing: SHA-256 via `crypto.subtle.digest` (legacy plaintext auto-migrates on login)
+- Password hashing: PBKDF2-SHA256, 100k iterations (legacy SHA-256 upgrades on login)
 
 ### Security Patterns Already in Place
 - SSRF protection on `/api/guardrails` — domain allow-list (`ALLOWED_GUARDRAILS_HOSTS`)
@@ -63,6 +63,7 @@ These MUST be set in Cloudflare environment (Pages > Settings > Environment Vari
 | `ctf:user:{id}` | User JSON; KV metadata holds the same record so `list()` can build the leaderboard/admin list without per-user gets |
 | `ctf:user-email:{email}` | User id (email lookup index) |
 | `ctf:password:{email}` | Password hash (PBKDF2) |
+| `ctf:level-start:{userId}:{levelId}` | First chat message on a level, epoch ms (90 day TTL) |
 | `ctf:login-attempt:{email}` | LoginAttemptRecord (30 min TTL) |
 | `ctf:user-active:{id}` | lastActiveAt ISO timestamp (kept off the User record so activity writes can't clobber score updates) |
 | `ctf:schema-version` | `2` once `scripts/migrate-kv-per-user.mjs` has run; until then the legacy `ctf:users` / `ctf:passwords` keys are read as a fallback (never written) |
@@ -77,7 +78,11 @@ These MUST be set in Cloudflare environment (Pages > Settings > Environment Vari
 - `src/lib/cloudflare.ts` — `getEnv()`, `getKV()` helpers
 - `src/middleware.ts` — Route protection middleware
 - `src/types/auth.ts` — User, SessionUser, AdminAction, role types
-- `src/types/index.ts` — CTF level definitions and secrets
+- `src/lib/session.ts` — `verifySession()`, used by every authenticated API route
+- `src/lib/level-secrets.ts` — Level passwords (generated, never hardcoded)
+- `src/lib/ctf-levels-server.ts` — Level system prompts (server only)
+- `src/lib/level-timer.ts` — Server-side solve timing
+- `src/types/index.ts` — Public level metadata, available models
 - `src/app/api/guardrails/route.ts` — SSRF-protected guardrails proxy
 
 ## When Modifying This Project
@@ -85,6 +90,8 @@ These MUST be set in Cloudflare environment (Pages > Settings > Environment Vari
 - Always run `npx next build` after changes to verify TypeScript compilation
 - Never re-introduce hardcoded secret fallbacks in jwt.ts or auth-service.ts
 - Never add unsigned/unverified token acceptance paths
+- API routes must authenticate with `verifySession()`, not `verifyToken()`, so bans and role changes apply immediately
+- Never commit level passwords. This repo is public
 - Any new outbound `fetch()` with credentials must validate the URL against an allow-list
 - Any new read-modify-write on KV must consider race conditions
 - New admin endpoints must include `logAdminAction()` calls

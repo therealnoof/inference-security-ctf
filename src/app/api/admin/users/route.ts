@@ -20,7 +20,7 @@ import {
 } from "@/lib/auth-service";
 import { getKV } from "@/lib/cloudflare";
 import { canManageRole, hasPermission, UserRole, UserStatus } from "@/types/auth";
-import { verifyToken } from "@/lib/jwt";
+import { verifySession } from "@/lib/session";
 
 // Check admin permission using cookie-based auth with HMAC-signed tokens
 async function checkAdminPermission(request: NextRequest, requiredPermission: string) {
@@ -33,7 +33,7 @@ async function checkAdminPermission(request: NextRequest, requiredPermission: st
     };
   }
 
-  const payload = await verifyToken(token);
+  const payload = await verifySession(token);
 
   if (!payload) {
     return {

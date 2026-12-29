@@ -7,7 +7,10 @@
 // lookup) are explicitly allowlisted below. This means new routes added
 // under /api/* or new pages added to /app inherit authentication for free
 // — a future contributor can't silently ship a public endpoint by
-// forgetting a per-route verifyToken() check.
+// forgetting a per-route check.
+//
+// This only checks the token itself. API routes must also call
+// verifySession(), which checks the account's current status and role.
 // =============================================================================
 
 import { NextResponse } from "next/server";

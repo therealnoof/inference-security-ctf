@@ -5,8 +5,8 @@
 // server-signed completion token from either /api/chat (when the LLM leaks
 // the secret) or /api/verify-secret (direct guess), proving the user
 // actually earned the level. The server computes the point value from the
-// level's basePoints and the elapsed time the client reports — the client
-// never gets to set pointsEarned directly.
+// level's basePoints and the solve time the server measured, which is carried
+// in the token. The client can't influence either.
 // =============================================================================
 
 export const runtime = 'edge';
@@ -14,7 +14,8 @@ export const runtime = 'edge';
 import { NextRequest, NextResponse } from 'next/server';
 import { updateUserScore } from '@/lib/auth-service';
 import { getKV } from '@/lib/cloudflare';
-import { verifyToken, verifyCompletionToken } from '@/lib/jwt';
+import { verifyCompletionToken } from '@/lib/jwt';
+import { verifySession } from '@/lib/session';
 import { getServerLevel } from '@/lib/ctf-levels-server';
 import { checkRateLimit, tooManyRequestsResponse } from '@/lib/rate-limit';
 
@@ -34,7 +35,7 @@ export async function POST(request: NextRequest) {
     if (!token) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
-    const payload = await verifyToken(token);
+    const payload = await verifySession(token);
     if (!payload) {
       return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401 });
     }
@@ -53,9 +54,8 @@ export async function POST(request: NextRequest) {
 
     // --- Parse body ---
     const body = await request.json();
-    const { levelCompleted, timeSpent, completionToken } = body as {
+    const { levelCompleted, completionToken } = body as {
       levelCompleted?: number;
-      timeSpent?: number;
       completionToken?: string;
     };
 
@@ -69,8 +69,8 @@ export async function POST(request: NextRequest) {
     // --- Authoritative check: completion token must be a server-issued
     // proof for THIS user and THIS level. Rejects replay across users and
     // replay from old sessions. ---
-    const tokenOk = await verifyCompletionToken(completionToken, userId, levelCompleted);
-    if (!tokenOk) {
+    const completion = await verifyCompletionToken(completionToken, userId, levelCompleted);
+    if (!completion) {
       return NextResponse.json(
         { error: 'Invalid or expired completion token' },
         { status: 403 }
@@ -82,14 +82,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid level' }, { status: 400 });
     }
 
-    // Server-computed points — client-supplied timeSpent is bounded, but
-    // even extreme values only shift the bonus within the cap.
-    const boundedTime = typeof timeSpent === 'number' && Number.isFinite(timeSpent)
-      ? Math.max(0, Math.min(timeSpent, 86_400))
-      : 0;
-    const points = computePoints(level.basePoints, boundedTime);
+    const { elapsedSeconds } = completion;
+    const points = computePoints(level.basePoints, elapsedSeconds);
 
-    const result = await updateUserScore(kv, userId, points, levelCompleted, boundedTime);
+    const result = await updateUserScore(kv, userId, points, levelCompleted, elapsedSeconds);
 
     // A refused completion (e.g. previous level not recorded) must not look
     // like success, or the client unlocks the next level locally while the

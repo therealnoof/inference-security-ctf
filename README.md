@@ -60,6 +60,9 @@ cd inference-security-ctf
 # Install dependencies
 npm install
 
+# Set JWT_SECRET, ADMIN_EMAIL and ADMIN_PASSWORD in the new file
+cp .env.example .env.local
+
 # Start development server
 npm run dev
 
@@ -96,6 +99,7 @@ Set these in Cloudflare Pages dashboard or `wrangler.toml`:
 | `JWT_SECRET` | Yes | Secret for JWT token signing (min 32 chars) |
 | `ADMIN_EMAIL` | Yes | Email for the default admin account |
 | `ADMIN_PASSWORD` | Yes | Password for the default admin account |
+| `LEVEL_1_SECRET` … `LEVEL_6_SECRET` | No | Choose a level's password. If unset, one is generated from `JWT_SECRET` |
 
 > **Note:** LLM API keys (Anthropic, Gemini, xAI) and F5 Guardrails keys are configured through the Admin Panel UI and stored in KV — not as environment variables.
 
@@ -242,26 +246,25 @@ inference-security-ctf/
 Points are calculated using:
 
 ```
-Score = Base Points + Time Bonus - Attempt Penalty
+Score = Base Points + Time Bonus
 ```
 
 - **Base Points**: Fixed per level (100 → 2000)
-- **Time Bonus**: +50% if solved in < 5 minutes
-- **Attempt Penalty**: -10 points per attempt after the 3rd
+- **Time Bonus**: starts at +50% and falls steadily to zero at 10 minutes. The server starts the clock at your first message on the level
 
 ## Security Notes
 
-- **System API keys** are stored server-side in KV and never exposed to clients
+- **System API keys** are stored in KV and never sent to players. Admins can read them
 - **User API keys** (BYOK) are stored in browser session only
-- **JWT tokens** expire after 7 days
-- **Passwords** are hashed with SHA-256 before storage
+- **Sessions** last up to 7 days. Bans and role changes apply to existing sessions within about a minute
+- **Passwords** are hashed with PBKDF2-SHA256 before storage
 - **Admin actions** require role verification on every request
+- **Level passwords** are unique to each deployment and are not in this repo
 
 ## Documentation
 
 - [Architecture Guide](docs/ARCHITECTURE.md) - Technical deep-dive
 - [Cloudflare Deployment](docs/CLOUDFLARE.md) - Deploy to Cloudflare Pages + KV
-- [Docker Deployment](docs/DOCKER.md) - Deploy on Ubuntu/Linux with Docker
 - [API Reference](docs/API.md) - All endpoints documented
 
 ## Contributing

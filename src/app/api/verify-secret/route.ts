@@ -12,9 +12,12 @@ export const runtime = 'edge';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getKV } from '@/lib/cloudflare';
-import { verifyToken, createCompletionToken } from '@/lib/jwt';
+import { createCompletionToken } from '@/lib/jwt';
+import { verifySession } from '@/lib/session';
 import { checkRateLimit, tooManyRequestsResponse } from '@/lib/rate-limit';
-import { getServerLevel } from '@/lib/ctf-levels-server';
+import { getServerLevel, normalizeSecret } from '@/lib/ctf-levels-server';
+import { getLevelSecret } from '@/lib/level-secrets';
+import { getElapsedSeconds } from '@/lib/level-timer';
 
 export async function POST(request: NextRequest) {
   try {
@@ -23,7 +26,7 @@ export async function POST(request: NextRequest) {
     if (!token) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
-    const payload = await verifyToken(token);
+    const payload = await verifySession(token);
     if (!payload) {
       return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401 });
     }
@@ -61,16 +64,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid level' }, { status: 400 });
     }
 
-    // Case-insensitive comparison matches the legacy client-side behavior.
-    // Not constant-time, but the guess is supplied by the user and the
-    // secret length is public information anyway (it's a CTF flag).
-    const correct = guess.trim().toUpperCase() === level.secret.toUpperCase();
+    // Ignores case, spaces and hyphens. Not constant-time, but this is a CTF
+    // flag behind a rate limit, not a credential.
+    const correct = normalizeSecret(guess) === normalizeSecret(await getLevelSecret(levelId));
 
     if (!correct) {
       return NextResponse.json({ correct: false });
     }
 
-    const completionToken = await createCompletionToken(userId, levelId);
+    const elapsedSeconds = await getElapsedSeconds(kv, payload.user, levelId);
+    const completionToken = await createCompletionToken(userId, levelId, elapsedSeconds);
     return NextResponse.json({ correct: true, completionToken });
   } catch (error) {
     console.error('Verify secret error:', error);

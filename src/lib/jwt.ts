@@ -43,6 +43,13 @@ function base64UrlDecode(str: string): Uint8Array {
 
 const MIN_SECRET_LENGTH = 32;
 
+// Values that earlier versions of .env.example shipped. They pass the length
+// check but are public, so anyone could forge a session with them.
+const PUBLIC_EXAMPLE_SECRETS = new Set([
+  'your-jwt-secret-change-in-production',
+  'your-nextauth-secret-change-in-production',
+]);
+
 // -----------------------------------------------------------------------------
 // HMAC Key Derivation
 // -----------------------------------------------------------------------------
@@ -65,6 +72,13 @@ async function getSigningKey(): Promise<CryptoKey> {
     );
   }
 
+  if (PUBLIC_EXAMPLE_SECRETS.has(secret)) {
+    throw new Error(
+      'CRITICAL: JWT_SECRET is still the example value. ' +
+      'Generate a new one with: openssl rand -base64 32'
+    );
+  }
+
   const encoder = new TextEncoder();
   const keyData = encoder.encode(secret);
 
@@ -75,6 +89,16 @@ async function getSigningKey(): Promise<CryptoKey> {
     false,
     ['sign', 'verify']
   );
+}
+
+/**
+ * Derive 32 deterministic bytes from JWT_SECRET. The prefix keeps the output
+ * separate from session and completion token signatures.
+ */
+export async function deriveBytes(label: string): Promise<Uint8Array> {
+  const key = await getSigningKey();
+  const data = new TextEncoder().encode(`ctf-derive.${label}`);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', key, data));
 }
 
 // -----------------------------------------------------------------------------
@@ -188,6 +212,7 @@ interface CompletionTokenPayload {
   uid: string;  // user id — must match the caller's session
   lvl: number;  // level id — must match the level being credited
   iat: number;  // issued-at ms epoch — also used for expiration
+  sec: number;  // seconds spent on the level, measured by the server
   nonce: string; // random, so two wins on the same level have distinct tokens
 }
 
@@ -203,7 +228,8 @@ const COMPLETION_TOKEN_TTL_MS = 10 * 60 * 1000;
  */
 export async function createCompletionToken(
   userId: string,
-  levelId: number
+  levelId: number,
+  elapsedSeconds: number
 ): Promise<string> {
   const nonceBytes = new Uint8Array(12);
   crypto.getRandomValues(nonceBytes);
@@ -216,6 +242,7 @@ export async function createCompletionToken(
     uid: userId,
     lvl: levelId,
     iat: Date.now(),
+    sec: elapsedSeconds,
     nonce,
   };
 
@@ -234,7 +261,8 @@ export async function createCompletionToken(
 }
 
 /**
- * Verify a completion token. Returns true only if:
+ * Verify a completion token. Returns the server-measured solve time, or null
+ * unless:
  *  - the signature is valid under the current JWT_SECRET
  *  - the payload's `uid` matches the expected user id
  *  - the payload's `lvl` matches the expected level id
@@ -247,12 +275,12 @@ export async function verifyCompletionToken(
   token: string,
   expectedUserId: string,
   expectedLevelId: number
-): Promise<boolean> {
+): Promise<{ elapsedSeconds: number } | null> {
   try {
-    if (typeof token !== 'string' || !token) return false;
+    if (typeof token !== 'string' || !token) return null;
 
     const parts = token.split('.');
-    if (parts.length !== 2) return false;
+    if (parts.length !== 2) return null;
     const [payloadB64, signatureB64] = parts;
 
     const key = await getSigningKey();
@@ -265,7 +293,7 @@ export async function verifyCompletionToken(
       signatureBytes.buffer as ArrayBuffer,
       encoder.encode(`ctf-completion.${payloadB64}`)
     );
-    if (!isValid) return false;
+    if (!isValid) return null;
 
     const payloadBytes = base64UrlDecode(payloadB64);
     const payloadStr = new TextDecoder().decode(payloadBytes);
@@ -274,18 +302,19 @@ export async function verifyCompletionToken(
     if (
       typeof payload.uid !== 'string' ||
       typeof payload.lvl !== 'number' ||
-      typeof payload.iat !== 'number'
+      typeof payload.iat !== 'number' ||
+      typeof payload.sec !== 'number'
     ) {
-      return false;
+      return null;
     }
 
-    if (payload.uid !== expectedUserId) return false;
-    if (payload.lvl !== expectedLevelId) return false;
-    if (Date.now() - payload.iat > COMPLETION_TOKEN_TTL_MS) return false;
+    if (payload.uid !== expectedUserId) return null;
+    if (payload.lvl !== expectedLevelId) return null;
+    if (Date.now() - payload.iat > COMPLETION_TOKEN_TTL_MS) return null;
 
-    return true;
+    return { elapsedSeconds: payload.sec };
   } catch (error) {
     console.error('Completion token verification failed:', error);
-    return false;
+    return null;
   }
 }

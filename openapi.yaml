@@ -689,9 +689,8 @@ paths:
         Records a player's score for completing a CTF level.
         **Server-side validation:**
         - Level ID must be valid (1-6)
-        - Points capped at `basePoints * 1.5` (max time bonus)
-        - Points floored at `basePoints * 0.1`
-        - Negative/zero scores rejected
+        - Requires a completion token issued to this user for this level
+        - Points and solve time are determined by the server
         - Level progression enforced (must complete previous level first, except level 1)
         - Duplicate completions return `alreadyCompleted: true` with 0 points
       operationId: submitScore
@@ -703,23 +702,17 @@ paths:
           application/json:
             schema:
               type: object
-              required: [pointsEarned, levelCompleted]
+              required: [levelCompleted, completionToken]
               properties:
-                pointsEarned:
-                  type: integer
-                  minimum: 1
-                  description: "Points earned (server validates and caps at basePoints * 1.5)"
-                  example: 100
                 levelCompleted:
                   type: integer
                   minimum: 1
                   maximum: 6
                   description: "Level ID (1-6)"
                   example: 1
-                timeSpent:
-                  type: number
-                  description: "Time spent on level in seconds"
-                  example: 45.2
+                completionToken:
+                  type: string
+                  description: "Signed token from /api/verify-secret, valid for 10 minutes"
       responses:
         '200':
           description: Score recorded
@@ -750,7 +743,7 @@ paths:
                     alreadyCompleted: true
                     pointsAwarded: 0
         '400':
-          description: Invalid level, invalid score, or level progression violation
+          description: Missing or invalid level
           content:
             application/json:
               schema:
@@ -759,12 +752,6 @@ paths:
                 invalidLevel:
                   value:
                     error: "Invalid level"
-                invalidScore:
-                  value:
-                    error: "Invalid score value"
-                levelSkip:
-                  value:
-                    error: "Must complete previous levels first"
         '401':
           $ref: '#/components/responses/Unauthorized'
         '429':

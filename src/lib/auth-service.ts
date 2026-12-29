@@ -1111,6 +1111,7 @@ export async function updateUserScore(
   user.totalAttempts += 1;
 
   user.levelsCompleted = user.completedLevelIds.length;
+  user.lastCompletionAt = Date.now();
 
   if (!user.bestTime || timeSpent < user.bestTime) {
     user.bestTime = timeSpent;
@@ -1130,6 +1131,8 @@ function clearStats(user: User): void {
   user.completedLevelIds = [];
   user.totalAttempts = 0;
   user.bestTime = undefined;
+  user.lastCompletionAt = undefined;
+  user.statsResetAt = Date.now();
 }
 
 /**

@@ -12,7 +12,7 @@ export const runtime = 'edge';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getKV } from '@/lib/cloudflare';
-import { verifyToken } from '@/lib/jwt';
+import { verifySession } from '@/lib/session';
 import { checkRateLimit, tooManyRequestsResponse } from '@/lib/rate-limit';
 import { callGuardrails } from '@/lib/guardrails-server';
 
@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
     if (!token) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
-    const payload = await verifyToken(token);
+    const payload = await verifySession(token);
     if (!payload) {
       return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401 });
     }

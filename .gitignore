@@ -23,8 +23,9 @@ yarn-error.log*
 .env.test.local
 .env.production.local
 
-# Vercel
+# Vercel / Wrangler
 .vercel
+.wrangler
 
 # IDE
 .idea/

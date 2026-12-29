@@ -120,7 +120,8 @@ In the Cloudflare Dashboard:
 
 > **Note:** `ADMIN_EMAIL` and `ADMIN_PASSWORD` are only used on the **first login** with that email, which creates the `superadmin` account. After that, the password is hashed and stored in KV. Changing these env vars later will **not** update the existing account — use the in-app password change feature instead.
 | `NEXT_PUBLIC_AUTH_PROVIDER` | `basic` (for email/password auth) | No (defaults to `basic`) |
-| `NODE_VERSION` | `18` | Recommended |
+| `LEVEL_1_SECRET` … `LEVEL_6_SECRET` | Your own level passwords | No (generated from `JWT_SECRET`) |
+| `NODE_VERSION` | `20` | Recommended |
 
 > **Note:** LLM API keys (Anthropic, Gemini, xAI) and F5 Guardrails keys are **not** set as environment variables. They are configured through the Admin Panel UI and stored in KV. This makes it easy to rotate keys without redeploying.
 

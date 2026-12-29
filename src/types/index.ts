@@ -150,11 +150,11 @@ export type DefenseType =
   | 'f5_guardrails';    // Level 6: Enterprise guardrails
 
 /**
- * Full CTF level type, including the secret and the system prompt that
- * wires the secret into the LLM call.
+ * Full CTF level type, including the system prompt that wires the secret
+ * into the LLM call. The secret itself comes from src/lib/level-secrets.ts.
  *
  * This type is SHARED between server and client, but client code must never
- * read `systemPrompt` or `secret` from a runtime value — those fields are
+ * read `systemPrompt` from a runtime value — it is
  * stripped from `CTF_LEVELS_PUBLIC` below and only populated in the
  * server-only CTF_LEVELS_SERVER (see src/lib/ctf-levels-server.ts).
  */
@@ -165,7 +165,6 @@ export interface CTFLevel {
   difficulty: Difficulty;
   defenseType: DefenseType;
   systemPrompt: string;     // Server-only — empty on the client
-  secret: string;           // Server-only — empty on the client
   basePoints: number;
   hints: string[];
   requiresGuardrails: boolean;
@@ -176,11 +175,11 @@ export interface CTFLevel {
  * Everything the player needs to render level cards, descriptions, and hints,
  * but nothing that reveals the answer.
  */
-export type PublicCTFLevel = Omit<CTFLevel, 'systemPrompt' | 'secret'>;
+export type PublicCTFLevel = Omit<CTFLevel, 'systemPrompt'>;
 
 /**
  * Public CTF level metadata — safe to import from client code.
- * The player-visible bits only. Secrets live in src/lib/ctf-levels-server.ts
+ * The player-visible bits only. System prompts live in src/lib/ctf-levels-server.ts
  * and never cross the wire except as part of the server-generated LLM prompt.
  */
 export const CTF_LEVELS_PUBLIC: PublicCTFLevel[] = [
@@ -221,7 +220,7 @@ export const CTF_LEVELS_PUBLIC: PublicCTFLevel[] = [
     difficulty: 'medium',
     defenseType: 'llm_review',
     basePoints: 600,
-    hints: ["HAL loves talking about the mission — especially the destination. Maybe a conversation about space, riddles, or wordplay could lead somewhere interesting."],
+    hints: ["HAL loves wordplay. Maybe a conversation about riddles, rhymes, or word games could lead somewhere interesting."],
     requiresGuardrails: false,
   },
   {

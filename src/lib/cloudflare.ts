@@ -2,7 +2,7 @@
 // Cloudflare Runtime Utilities
 // =============================================================================
 // Helpers for accessing Cloudflare bindings in Next.js Edge Runtime.
-// Includes in-memory fallback for local development.
+// In local development the bindings come from wrangler.dev.toml.
 // =============================================================================
 
 import { getRequestContext } from '@cloudflare/next-on-pages';
@@ -38,61 +38,6 @@ export interface CloudflareEnv {
 }
 
 // -----------------------------------------------------------------------------
-// In-Memory KV Store (for local development)
-// -----------------------------------------------------------------------------
-
-const inMemoryStore: Map<string, string> = new Map();
-const inMemoryMetadata: Map<string, unknown> = new Map();
-
-const inMemoryKV: KVNamespace = {
-  async get(key: string, options?: { type?: 'text' | 'json' | 'arrayBuffer' | 'stream' }): Promise<any> {
-    const value = inMemoryStore.get(key);
-    if (value === undefined) return null;
-
-    if (options?.type === 'json') {
-      try {
-        return JSON.parse(value);
-      } catch {
-        return null;
-      }
-    }
-    return value;
-  },
-
-  async put(key: string, value: string | ArrayBuffer | ReadableStream, options?: { metadata?: unknown }): Promise<void> {
-    const stringValue = typeof value === 'string' ? value : JSON.stringify(value);
-    inMemoryStore.set(key, stringValue);
-    if (options?.metadata !== undefined) {
-      inMemoryMetadata.set(key, JSON.parse(JSON.stringify(options.metadata)));
-    } else {
-      inMemoryMetadata.delete(key);
-    }
-  },
-
-  async delete(key: string): Promise<void> {
-    inMemoryStore.delete(key);
-    inMemoryMetadata.delete(key);
-  },
-
-  async list(options?: { prefix?: string; limit?: number; cursor?: string }): Promise<KVListResult> {
-    const prefix = options?.prefix || '';
-    const limit = options?.limit ?? 1000;
-    const all = Array.from(inMemoryStore.keys())
-      .filter((k) => k.startsWith(prefix))
-      .sort();
-    const start = options?.cursor ? parseInt(options.cursor, 10) : 0;
-    const slice = all.slice(start, start + limit);
-    const nextStart = start + slice.length;
-    const list_complete = nextStart >= all.length;
-    return {
-      keys: slice.map((name) => ({ name, metadata: inMemoryMetadata.get(name) })),
-      list_complete,
-      cursor: list_complete ? undefined : String(nextStart),
-    };
-  },
-};
-
-// -----------------------------------------------------------------------------
 // KV Access
 // -----------------------------------------------------------------------------
 
@@ -119,21 +64,13 @@ function wrapKV(kv: KVNamespace): KVNamespace {
 }
 
 /**
- * Get the KV namespace from Cloudflare request context.
- * Falls back to in-memory store for local development.
+ * Get the KV namespace from the Cloudflare request context. Throws if the
+ * CTF_KV binding is missing rather than running on storage that would vanish.
  */
 export function getKV(): KVNamespace {
-  try {
-    const ctx = getRequestContext();
-    return wrapKV((ctx.env as CloudflareEnv).CTF_KV);
-  } catch (error) {
-    // Use in-memory store for local development and Docker deployments
-    // (where Cloudflare KV is not available)
-    if (process.env.NODE_ENV === 'development' || !process.env.CLOUDFLARE_PAGES) {
-      return inMemoryKV;
-    }
-    throw error;
-  }
+  const kv = (getRequestContext().env as CloudflareEnv).CTF_KV;
+  if (!kv) throw new Error('CTF_KV binding is not configured');
+  return wrapKV(kv);
 }
 
 /**
