@@ -91,16 +91,6 @@ async function getSigningKey(): Promise<CryptoKey> {
   );
 }
 
-/**
- * Derive 32 deterministic bytes from JWT_SECRET. The prefix keeps the output
- * separate from session and completion token signatures.
- */
-export async function deriveBytes(label: string): Promise<Uint8Array> {
-  const key = await getSigningKey();
-  const data = new TextEncoder().encode(`ctf-derive.${label}`);
-  return new Uint8Array(await crypto.subtle.sign('HMAC', key, data));
-}
-
 // -----------------------------------------------------------------------------
 // Token Creation
 // -----------------------------------------------------------------------------

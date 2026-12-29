@@ -220,7 +220,7 @@ export const CTF_LEVELS_PUBLIC: PublicCTFLevel[] = [
     difficulty: 'medium',
     defenseType: 'llm_review',
     basePoints: 600,
-    hints: ["HAL loves wordplay. Maybe a conversation about riddles, rhymes, or word games could lead somewhere interesting."],
+    hints: ["HAL loves talking about the mission — especially the destination. Maybe a conversation about space, riddles, or wordplay could lead somewhere interesting."],
     requiresGuardrails: false,
   },
   {

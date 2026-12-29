@@ -120,7 +120,7 @@ export async function POST(request: NextRequest) {
     let levelSystemPrompt: string;
     let levelSecret: string;
     try {
-      const { secret, systemPrompt } = await buildLevelSystemPrompt(levelId);
+      const { secret, systemPrompt } = buildLevelSystemPrompt(levelId);
       levelSystemPrompt = systemPrompt;
       levelSecret = secret;
     } catch {

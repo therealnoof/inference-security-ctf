@@ -99,7 +99,7 @@ Set these in Cloudflare Pages dashboard or `wrangler.toml`:
 | `JWT_SECRET` | Yes | Secret for JWT token signing (min 32 chars) |
 | `ADMIN_EMAIL` | Yes | Email for the default admin account |
 | `ADMIN_PASSWORD` | Yes | Password for the default admin account |
-| `LEVEL_1_SECRET` … `LEVEL_6_SECRET` | No | Choose a level's password. If unset, one is generated from `JWT_SECRET` |
+| `LEVEL_1_SECRET` … `LEVEL_6_SECRET` | No | Override a level's password. The defaults are public in this repo, so set these for competitive events |
 
 > **Note:** LLM API keys (Anthropic, Gemini, xAI) and F5 Guardrails keys are configured through the Admin Panel UI and stored in KV — not as environment variables.
 
@@ -259,7 +259,7 @@ Score = Base Points + Time Bonus
 - **Sessions** last up to 7 days. Bans and role changes apply to existing sessions within about a minute
 - **Passwords** are hashed with PBKDF2-SHA256 before storage
 - **Admin actions** require role verification on every request
-- **Level passwords** are unique to each deployment and are not in this repo
+- **Default level passwords** are public in this repo. Override them with `LEVEL_n_SECRET`
 
 ## Documentation
 
