@@ -24,7 +24,7 @@ These MUST be set in Cloudflare environment (Pages > Settings > Environment Vari
 | `JWT_SECRET` | Yes | Min 32 characters. App hard-fails without it. |
 | `ADMIN_EMAIL` | Yes | Superadmin login email |
 | `ADMIN_PASSWORD` | Yes | Superadmin login password (auto-hashed on first login) |
-| `LEVEL_1_SECRET` … `LEVEL_6_SECRET` | No | Choose a level's password. If unset, one is generated from `JWT_SECRET` |
+| `LEVEL_1_SECRET` … `LEVEL_6_SECRET` | No | Override a level's password (defaults are in `src/lib/level-secrets.ts`) |
 
 ## Architecture Constraints
 
@@ -79,7 +79,7 @@ These MUST be set in Cloudflare environment (Pages > Settings > Environment Vari
 - `src/middleware.ts` — Route protection middleware
 - `src/types/auth.ts` — User, SessionUser, AdminAction, role types
 - `src/lib/session.ts` — `verifySession()`, used by every authenticated API route
-- `src/lib/level-secrets.ts` — Level passwords (generated, never hardcoded)
+- `src/lib/level-secrets.ts` — Default level passwords and `LEVEL_n_SECRET` overrides
 - `src/lib/ctf-levels-server.ts` — Level system prompts (server only)
 - `src/lib/level-timer.ts` — Server-side solve timing
 - `src/types/index.ts` — Public level metadata, available models
@@ -91,7 +91,7 @@ These MUST be set in Cloudflare environment (Pages > Settings > Environment Vari
 - Never re-introduce hardcoded secret fallbacks in jwt.ts or auth-service.ts
 - Never add unsigned/unverified token acceptance paths
 - API routes must authenticate with `verifySession()`, not `verifyToken()`, so bans and role changes apply immediately
-- Never commit level passwords. This repo is public
+- The default level passwords are public. Never commit an event's custom ones
 - Any new outbound `fetch()` with credentials must validate the URL against an allow-list
 - Any new read-modify-write on KV must consider race conditions
 - New admin endpoints must include `logAdminAction()` calls

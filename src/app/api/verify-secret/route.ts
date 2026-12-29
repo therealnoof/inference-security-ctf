@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
 
     // Ignores case, spaces and hyphens. Not constant-time, but this is a CTF
     // flag behind a rate limit, not a credential.
-    const correct = normalizeSecret(guess) === normalizeSecret(await getLevelSecret(levelId));
+    const correct = normalizeSecret(guess) === normalizeSecret(getLevelSecret(levelId));
 
     if (!correct) {
       return NextResponse.json({ correct: false });
