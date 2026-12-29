@@ -25,6 +25,13 @@ import {
   ANTHROPIC_DEFAULT_MODEL,
 } from '@/types';
 
+/** A player's progress as recorded by the server (GET /api/auth/session). */
+export interface ServerProgress {
+  completedLevels: number[];
+  totalScore: number;
+  resetAt: number; // epoch ms of the last admin reset, 0 if never
+}
+
 // -----------------------------------------------------------------------------
 // Store Interface
 // -----------------------------------------------------------------------------
@@ -44,7 +51,11 @@ interface CTFStore {
   setCurrentLevel: (level: number) => void;
   addAttempt: (attempt: Attempt) => void;
   completeLevel: (levelId: number, points: number) => void;
-  resetProgress: () => void;
+  // Whose data this tab holds, and which admin reset it already reflects
+  progressOwner: string | null;
+  progressResetAt: number;
+  syncProgress: (userId: string, server: ServerProgress) => void;
+  clearPlayerData: () => void;
   
   // ----- UI State -----
   isDarkMode: boolean;
@@ -189,15 +200,61 @@ export const useCTFStore = create<CTFStore>()(
           };
         }),
       
+      progressOwner: null,
+      progressResetAt: 0,
+
       /**
-       * Reset all game progress (start over)
+       * Bring this tab in line with the server, which owns scores and
+       * completed levels. A different player or a newer admin reset discards
+       * what the tab had.
        */
-      resetProgress: () =>
+      syncProgress: (userId, server) => {
+        if (get().progressOwner !== userId) get().clearPlayerData();
+
+        set((state) => {
+          const local = state.userProgress;
+          const sameOwner = state.progressOwner === userId;
+          const wasReset = !sameOwner || server.resetAt > state.progressResetAt;
+
+          // KV reads can lag by up to a minute. Don't let an older copy undo
+          // a reset or a level this tab has just completed.
+          const isStale =
+            !wasReset &&
+            (server.resetAt < state.progressResetAt ||
+              server.completedLevels.length < local.completedLevels.length);
+          if (isStale) return state;
+
+          const { completedLevels, totalScore } = server;
+          const isUnlocked =
+            local.currentLevel === 1 || completedLevels.includes(local.currentLevel - 1);
+          const nextLevel = Math.min(Math.max(0, ...completedLevels) + 1, CTF_LEVELS.length);
+
+          return {
+            progressOwner: userId,
+            progressResetAt: server.resetAt,
+            userProgress: {
+              ...(wasReset ? { ...defaultUserProgress, startedAt: new Date() } : local),
+              completedLevels,
+              totalScore,
+              currentLevel: !wasReset && isUnlocked ? local.currentLevel : nextLevel,
+            },
+          };
+        });
+      },
+
+      /**
+       * Forget everything tied to the signed-in player, including API keys and
+       * chat history, so the next person to use this tab doesn't inherit it.
+       */
+      clearPlayerData: () =>
         set({
-          userProgress: {
-            ...defaultUserProgress,
-            startedAt: new Date(),
-          },
+          llmConfig: defaultLLMConfig,
+          guardrailsConfig: defaultGuardrailsConfig,
+          llmConnectionStatus: 'untested',
+          guardrailsConnectionStatus: 'untested',
+          userProgress: { ...defaultUserProgress, startedAt: new Date() },
+          progressOwner: null,
+          progressResetAt: 0,
         }),
       
       // ----- UI State -----
@@ -275,6 +332,8 @@ export const useCTFStore = create<CTFStore>()(
         llmConfig: state.llmConfig,
         guardrailsConfig: state.guardrailsConfig,
         userProgress: state.userProgress,
+        progressOwner: state.progressOwner,
+        progressResetAt: state.progressResetAt,
         isDarkMode: state.isDarkMode,
       }),
     }
