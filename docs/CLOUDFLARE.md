@@ -118,7 +118,7 @@ In the Cloudflare Dashboard:
 | `ADMIN_EMAIL` | Email for the default admin account (e.g. `admin@stargatectf.com`) | **Yes** |
 | `ADMIN_PASSWORD` | Password for the default admin account | **Yes** |
 
-> **Note:** `ADMIN_EMAIL` and `ADMIN_PASSWORD` are only used during **initial registration** to assign the `superadmin` role. Once registered, the password is hashed and stored in KV. Changing these env vars later will **not** update the existing account — use the in-app password change feature instead.
+> **Note:** `ADMIN_EMAIL` and `ADMIN_PASSWORD` are only used on the **first login** with that email, which creates the `superadmin` account. After that, the password is hashed and stored in KV. Changing these env vars later will **not** update the existing account — use the in-app password change feature instead.
 | `NEXT_PUBLIC_AUTH_PROVIDER` | `basic` (for email/password auth) | No (defaults to `basic`) |
 | `NODE_VERSION` | `18` | Recommended |
 
@@ -221,13 +221,12 @@ To use a subdomain like `defcon.stargatectf.com`:
 
 On first visit to the site:
 
-1. Go to `https://defcon.stargatectf.com/register`
-2. Register with the **same email** you set in `ADMIN_EMAIL`
-3. This account will automatically get the `superadmin` role
-4. Log in at `/login` with those credentials
-5. You should see the **Admin** button in the top menu bar
+1. Open `https://defcon.stargatectf.com/login` in your browser (**don't** register this account)
+2. Log in with the `ADMIN_EMAIL` and `ADMIN_PASSWORD` you set in Step 3
+3. The first login creates the account with the `superadmin` role
+4. You should see the **Admin** button in the top menu bar
 
-> Any other email that registers will get the default `player` role.
+> `ADMIN_EMAIL` is reserved and can't be registered. Every registered account gets the default `player` role.
 
 ---
 
@@ -386,7 +385,7 @@ All `console.error` and `console.log` output from your edge functions will appea
 | **500 error on all pages** | Check that `CTF_KV` binding exists in Settings → Bindings |
 | **"KV not found" in logs** | The binding name must be exactly `CTF_KV` (case-sensitive) |
 | **Login doesn't work** | Verify `JWT_SECRET` is set in environment variables |
-| **Admin button not showing** | Register with the exact `ADMIN_EMAIL` address, then log out and back in |
+| **Admin button not showing** | Log in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`; don't register that address. If it was registered as a player on an older version, delete its `ctf:user-email:{email}` key from KV, then log in again |
 | **LLM calls failing** | Go to Admin panel, verify API key, click Test Connection |
 | **Build fails** | Ensure `nodejs_compat_v2` compatibility flag is set |
 | **OAuth not working** | Set `NEXT_PUBLIC_AUTH_PROVIDER=auth0` and configure Auth0 variables. Ensure `AUTH0_ISSUER` includes `https://` |

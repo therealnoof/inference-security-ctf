@@ -674,6 +674,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many login attempts from this IP (limit shared with /api/auth/login)
 
   # ===========================================================================
   # Game Endpoints

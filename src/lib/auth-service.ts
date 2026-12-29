@@ -614,6 +614,14 @@ export async function registerUser(
     return { success: false, error: 'Password must be at least 8 characters' };
   }
 
+  // ADMIN_EMAIL is reserved: the superadmin is seeded on its first login, and
+  // only if no record exists. Letting someone register it would create a
+  // player that blocks seeding. Uses the generic message so the response
+  // doesn't reveal which address is the admin's.
+  if (normalizedEmail === getDefaultAdmin().email) {
+    return { success: false, error: 'Email already registered' };
+  }
+
   // Acquire per-email lock to prevent TOCTOU race condition
   // If two requests try to register the same email concurrently,
   // only the first one gets the lock; the second fails immediately.
@@ -674,6 +682,22 @@ export async function registerUser(
   }
 }
 
+/**
+ * Why this account may not sign in, or null if it may. Every login path
+ * (password and OAuth) must check this before issuing a session token.
+ */
+export function getLoginBlockReason(
+  user: Pick<User, 'status' | 'suspendedReason'>
+): string | null {
+  if (user.status === 'suspended') {
+    return `Account suspended: ${user.suspendedReason || 'Contact administrator'}`;
+  }
+  if (user.status === 'banned') {
+    return 'Account has been banned';
+  }
+  return null;
+}
+
 export async function loginWithCredentials(
   kv: KVNamespace,
   email: string,
@@ -720,15 +744,9 @@ export async function loginWithCredentials(
     }
   }
 
-  if (user.status === 'suspended') {
-    return {
-      success: false,
-      error: `Account suspended: ${user.suspendedReason || 'Contact administrator'}`
-    };
-  }
-
-  if (user.status === 'banned') {
-    return { success: false, error: 'Account has been banned' };
+  const blockReason = getLoginBlockReason(user);
+  if (blockReason) {
+    return { success: false, error: blockReason };
   }
 
   // Successful login — clear any failed attempt records

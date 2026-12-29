@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { loginWithCredentials } from "@/lib/auth-service";
 import { getKV } from "@/lib/cloudflare";
 import { createToken } from "@/lib/jwt";
-import { checkRateLimit, tooManyRequestsResponse, getClientIp } from "@/lib/rate-limit";
+import { checkLoginRateLimit, tooManyRequestsResponse } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
   try {
@@ -16,12 +16,7 @@ export async function POST(request: NextRequest) {
 
     // Rate limit by client IP — complements the per-email lockout in
     // auth-service. Stops attackers from rotating emails to evade lockout.
-    const ip = getClientIp(request);
-    const ipLimit = await checkRateLimit(kv, {
-      identifier: `login:ip:${ip}`,
-      limit: 10,
-      windowSeconds: 60,
-    });
+    const ipLimit = await checkLoginRateLimit(kv, request);
     if (!ipLimit.allowed) {
       return tooManyRequestsResponse(ipLimit);
     }

@@ -112,6 +112,23 @@ export function tooManyRequestsResponse(result: RateLimitResult): NextResponse {
 }
 
 /**
+ * Per-IP throttle for password logins. Every route that calls
+ * loginWithCredentials must go through this, and they all share one bucket,
+ * so switching endpoints doesn't buy extra attempts. Complements the
+ * per-email lockout by stopping attackers from rotating emails.
+ */
+export function checkLoginRateLimit(
+  kv: KVNamespace,
+  request: NextRequest
+): Promise<RateLimitResult> {
+  return checkRateLimit(kv, {
+    identifier: `login:ip:${getClientIp(request)}`,
+    limit: 10,
+    windowSeconds: 60,
+  });
+}
+
+/**
  * Extract the client IP from a request, preferring Cloudflare's
  * cf-connecting-ip header. Falls back to x-forwarded-for and finally
  * to a stable bucket so unauthenticated rate limits still apply.

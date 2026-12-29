@@ -152,13 +152,12 @@ docker logs -f stargate-ctf
 
 ## Step 4 — Create the Admin Account
 
-1. Open `http://<your-server-ip>:3000/register` in your browser
-2. Register with the **same email** you set in `ADMIN_EMAIL`
-3. This account automatically gets the `superadmin` role
-4. Log in at `/login` with those credentials
-5. You should see the **Admin** button in the top menu bar
+1. Open `http://<your-server-ip>:3000/login` in your browser (**don't** register this account)
+2. Log in with the `ADMIN_EMAIL` and `ADMIN_PASSWORD` you set in `.env`
+3. The first login creates the account with the `superadmin` role
+4. You should see the **Admin** button in the top menu bar
 
-> Any other email that registers will get the default `player` role.
+> `ADMIN_EMAIL` is reserved and can't be registered. Every registered account gets the default `player` role.
 
 ---
 
@@ -379,7 +378,7 @@ event2.yourdomain.com {
 | **Container won't start** | Check logs: `docker compose logs ctf-app` |
 | **Port 3000 already in use** | Change the port mapping in `docker-compose.yml` or stop the conflicting process |
 | **Login doesn't work** | Verify `JWT_SECRET` is set in `.env` |
-| **Admin button not showing** | Register with the exact `ADMIN_EMAIL` address, then log out and back in |
+| **Admin button not showing** | Log in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`; don't register that address. If it was registered as a player on an older version, restart the container (this clears all data), then log in again |
 | **LLM calls failing** | Go to Admin panel, verify API key, click Test Connection |
 | **"Cannot find module" errors** | Rebuild: `docker compose up -d --build` |
 | **502 Bad Gateway from Caddy/Nginx** | Container may not be running. Check `docker compose ps` |
