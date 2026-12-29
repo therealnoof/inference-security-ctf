@@ -1,0 +1,21 @@
+# Secrets: `next build` copies .env into the standalone output, so any env file
+# in the build context would end up in the final image. Pass env vars at runtime
+# instead (env_file in docker-compose.yml, or docker run --env-file).
+.env
+.env.*
+!.env.example
+
+# Rebuilt inside the image
+node_modules
+.next
+out
+.vercel
+.wrangler
+
+# Not needed for the build
+.git
+.claude
+data
+docs
+*.log
+.DS_Store
