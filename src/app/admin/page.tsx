@@ -62,6 +62,7 @@ import { User, UserRole, UserStatus, hasPermission, canManageRole } from "@/type
 import { cn, formatRelativeTime } from "@/lib/utils";
 import { AVAILABLE_MODELS, XAI_DEFAULT_MODEL, GEMINI_DEFAULT_MODEL, ANTHROPIC_DEFAULT_MODEL, ANTHROPIC_TEST_MODEL } from "@/types";
 import { useCTFStore } from "@/lib/store";
+import { useAuth } from "@/lib/auth-context";
 
 // -----------------------------------------------------------------------------
 // Types
@@ -1246,8 +1247,8 @@ function SuccessfulPromptsCard() {
 // -----------------------------------------------------------------------------
 
 export default function AdminDashboard() {
-  // Get resetProgress from store to clear local state after admin reset
-  const { resetProgress } = useCTFStore();
+  // Reloads the admin's own progress after a reset
+  const { refreshSession } = useAuth();
 
   // State
   const [users, setUsers] = useState<User[]>([]);
@@ -1450,6 +1451,7 @@ export default function AdminDashboard() {
           const data = await response.json();
           throw new Error(data.error || 'Failed to reset user progress');
         }
+        await refreshSession(); // In case the admin reset their own account
       } else {
         // PATCH request for suspend/unsuspend/ban
         const response = await fetch(`/api/admin/users/${selectedUserId}`, {
@@ -1530,8 +1532,7 @@ export default function AdminDashboard() {
       const result = await response.json();
       alert(result.message);
 
-      // Also reset local store progress (for the admin user viewing this page)
-      resetProgress();
+      await refreshSession(); // The admin's own progress was reset too
 
       loadUsers(); // Refresh the user list
     } catch (error) {

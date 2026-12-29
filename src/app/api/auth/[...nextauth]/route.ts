@@ -252,6 +252,11 @@ export async function GET(request: NextRequest) {
         role: user.role,
         status: user.status,
       },
+      progress: {
+        completedLevels: user.user.completedLevelIds ?? [],
+        totalScore: user.user.totalScore ?? 0,
+        resetAt: user.user.statsResetAt ?? 0,
+      },
       expires: new Date(user.exp).toISOString(),
     });
   }

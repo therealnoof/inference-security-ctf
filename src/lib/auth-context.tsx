@@ -7,6 +7,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { useCTFStore } from "@/lib/store";
 
 interface User {
   id: string;
@@ -55,6 +56,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const data = await res.json();
 
       if (data.user) {
+        if (data.progress) {
+          useCTFStore.getState().syncProgress(data.user.id, data.progress);
+        }
         setSession({ user: data.user, expires: data.expires });
         setStatus("authenticated");
       } else {
@@ -72,6 +76,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       // Call signout endpoint
       await fetch("/api/auth/signout", { method: "POST" });
+      useCTFStore.getState().clearPlayerData();
       setSession(null);
       setStatus("unauthenticated");
       // Redirect to login
