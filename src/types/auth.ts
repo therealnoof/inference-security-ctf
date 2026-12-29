@@ -43,6 +43,8 @@ export interface User {
   completedLevelIds?: number[]; // Track which specific levels were completed
   totalAttempts: number;
   bestTime?: number; // seconds
+  lastCompletionAt?: number; // epoch ms, used to time the next level
+  statsResetAt?: number; // epoch ms, level timers older than this are ignored
   
   // Timestamps
   createdAt: Date;

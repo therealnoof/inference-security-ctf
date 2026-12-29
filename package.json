@@ -20,7 +20,7 @@
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.0",
     "lucide-react": "^0.468.0",
-    "next": "15.1.0",
+    "next": "15.5.31",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "tailwind-merge": "^2.2.0",
@@ -34,10 +34,11 @@
     "@types/react-dom": "^19.0.0",
     "autoprefixer": "^10.4.17",
     "eslint": "^8.56.0",
-    "eslint-config-next": "15.1.0",
-    "postcss": "^8.4.33",
+    "eslint-config-next": "15.5.31",
+    "postcss": "^8.5.23",
     "tailwindcss": "^3.4.1",
-    "typescript": "^5.3.3"
+    "typescript": "^5.3.3",
+    "wrangler": "4.59.2"
   },
   "engines": {
     "node": ">=18.0.0"
@@ -53,5 +54,11 @@
     "f5",
     "inference",
     "space-odyssey"
-  ]
+  ],
+  "overrides": {
+    "postcss": "$postcss",
+    "@cloudflare/next-on-pages": {
+      "next": "$next"
+    }
+  }
 }

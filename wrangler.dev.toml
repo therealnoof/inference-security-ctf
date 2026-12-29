@@ -1,0 +1,9 @@
+# Local development only: loaded by next.config.js for `npm run dev`.
+# Production bindings are managed in the Cloudflare dashboard.
+name = "inference-security-ctf-dev"
+compatibility_date = "2025-06-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[kv_namespaces]]
+binding = "CTF_KV"
+id = "local"

@@ -5,17 +5,12 @@
 // =============================================================================
 // This file configures how Next.js builds and runs the application.
 // Key settings:
-// - output: 'standalone' creates a self-contained build for Docker
 // - reactStrictMode: Helps catch bugs during development
 // =============================================================================
 
 const nextConfig = {
   // Enable React strict mode for better development warnings
   reactStrictMode: true,
-  
-  // Generate a standalone build (great for Docker deployments)
-  // This bundles everything needed to run without node_modules
-  output: 'standalone',
   
   // Configure allowed image domains if you add external images later
   images: {
@@ -30,4 +25,13 @@ const nextConfig = {
   },
 }
 
-module.exports = nextConfig
+module.exports = async () => {
+  // Give `next dev` a real local KV namespace (stored under .wrangler/).
+  // Each edge route runs in its own sandbox, so an in-memory store can't be
+  // shared between them.
+  if (process.env.NODE_ENV === 'development') {
+    const { setupDevPlatform } = require('@cloudflare/next-on-pages/next-dev');
+    await setupDevPlatform({ configPath: 'wrangler.dev.toml' });
+  }
+  return nextConfig;
+}

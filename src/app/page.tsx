@@ -208,7 +208,6 @@ export default function Home() {
   const [messages, setMessages] = useState<ChatMessageProps[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [secretGuess, setSecretGuess] = useState("");
-  const [levelStartTime, setLevelStartTime] = useState<Date>(new Date());
   const [showHints, setShowHints] = useState(false);
 
   // Refs
@@ -231,10 +230,9 @@ export default function Home() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  // Reset messages and start time when level changes
+  // Reset messages when level changes
   useEffect(() => {
     setMessages([]);
-    setLevelStartTime(new Date());
     setSecretGuess("");
     setShowHints(false);
   }, [currentLevel.id]);
@@ -379,7 +377,6 @@ export default function Home() {
         return;
       }
 
-      const timeSpent = Math.floor((Date.now() - levelStartTime.getTime()) / 1000);
       let pointsAwarded = currentLevel.basePoints;
 
       // Only advance once the server has actually recorded the completion.
@@ -392,7 +389,6 @@ export default function Home() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             levelCompleted: currentLevel.id,
-            timeSpent,
             completionToken: verifyData.completionToken,
           }),
         });

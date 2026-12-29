@@ -221,29 +221,32 @@ Send a message to the AI for the current level. Uses system API keys if configur
 
 ### POST /api/score
 
-Update user score after completing a level.
+Record a level completion. The server calculates the points from the solve time carried in the completion token.
 
 **Authentication:** Required
 
 **Request:**
 ```json
 {
-  "pointsEarned": 150,
   "levelCompleted": 3,
-  "timeSpent": 245
+  "completionToken": "<token from /api/verify-secret>"
 }
 ```
 
 **Response (200):**
 ```json
 {
-  "success": true
+  "success": true,
+  "alreadyCompleted": false,
+  "pointsAwarded": 550
 }
 ```
 
 **Errors:**
+- `400` - Missing or invalid level
 - `401` - Not authenticated
-- `400` - Invalid points or level
+- `403` - Invalid or expired completion token
+- `409` - Previous level not completed
 
 ---
 

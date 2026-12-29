@@ -10,7 +10,7 @@ export const runtime = 'edge';
 import { NextRequest, NextResponse } from 'next/server';
 import { changePassword } from '@/lib/auth-service';
 import { getKV } from '@/lib/cloudflare';
-import { verifyToken } from '@/lib/jwt';
+import { verifySession } from '@/lib/session';
 
 export async function POST(request: NextRequest) {
   try {
@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const user = await verifyToken(token);
+    const user = await verifySession(token);
     if (!user) {
       return NextResponse.json(
         { error: 'Invalid or expired token' },

@@ -8,9 +8,11 @@
 export const runtime = 'edge';
 
 import { NextRequest, NextResponse } from "next/server";
-import { loginWithCredentials, registerUser, getUserByEmail } from "@/lib/auth-service";
+import { loginWithCredentials, registerUser, getUserByEmail, getLoginBlockReason } from "@/lib/auth-service";
 import { getKV, getEnv } from "@/lib/cloudflare";
-import { createToken, verifyToken } from "@/lib/jwt";
+import { createToken } from "@/lib/jwt";
+import { verifySession } from "@/lib/session";
+import { checkLoginRateLimit, tooManyRequestsResponse } from "@/lib/rate-limit";
 
 // -----------------------------------------------------------------------------
 // Configuration (read at request time for Cloudflare Edge compatibility)
@@ -167,6 +169,16 @@ export async function GET(request: NextRequest) {
         return NextResponse.redirect(new URL('/login?error=Failed to create user', request.url));
       }
 
+      // Suspended/banned accounts can't sign in through Auth0 either.
+      const blockReason = getLoginBlockReason(user);
+      if (blockReason) {
+        const resp = NextResponse.redirect(
+          new URL(`/login?error=${encodeURIComponent(blockReason)}`, request.url)
+        );
+        resp.cookies.delete('auth0-state');
+        return resp;
+      }
+
       // Create session token (HMAC-signed)
       const token = await createToken({
         id: user.id,
@@ -227,7 +239,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ user: null });
     }
 
-    const user = await verifyToken(token);
+    const user = await verifySession(token);
     if (!user) {
       return NextResponse.json({ user: null });
     }
@@ -301,8 +313,14 @@ export async function POST(request: NextRequest) {
   const action = pathParts[pathParts.length - 1];
 
   // POST /api/auth/login or /api/auth/callback/credentials - Handle credentials login
-  if (action === 'login' || action === 'credentials' || pathParts.includes('callback')) {
+  if (action === 'login' || action === 'credentials') {
     try {
+      const kv = getKV();
+      const ipLimit = await checkLoginRateLimit(kv, request);
+      if (!ipLimit.allowed) {
+        return tooManyRequestsResponse(ipLimit);
+      }
+
       let email: string;
       let password: string;
 
@@ -325,7 +343,6 @@ export async function POST(request: NextRequest) {
         return NextResponse.redirect(new URL('/login?error=MissingCredentials', request.url));
       }
 
-      const kv = getKV();
       const result = await loginWithCredentials(kv, email, password);
 
       if (!result.success || !result.user) {
